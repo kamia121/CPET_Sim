@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildCase, decodeDescriptor, encodeDescriptor, GENERATOR_VERSION } from '../src/core/case.js';
+import { PATTERN_IDS } from '../src/core/patterns.js';
+import { predictedPeakVO2, predictedPeakHR, anaerobicThresholdPctPred, veVco2Nadir } from '../src/core/reference.js';
+import { simulate, PHASE } from '../src/core/model.js';
+
+test('descriptor round trip and hidden pattern', () => {
+  const d = { v: GENERATOR_VERSION, seed: 123456 };
+  assert.equal(encodeDescriptor(d), '1-123456');
+  assert.deepEqual(decodeDescriptor('1-123456'), { v: 1, seed: 123456, pattern: undefined });
+  assert.deepEqual(decodeDescriptor('1-7-heart_failure'), { v: 1, seed: 7, pattern: 'heart_failure' });
+  assert.throws(() => decodeDescriptor('2-7'), /version/);
+  assert.throws(() => decodeDescriptor('1-7-asthma'), /Unknown pattern/);
+  assert.throws(() => decodeDescriptor('nonsense'), /Unreadable/);
+});
+
+test('a case is a pure function of its descriptor', () => {
+  const a = buildCase({ v: 1, seed: 42 });
+  const b = buildCase({ v: 1, seed: 42 });
+  assert.equal(JSON.stringify(a.summary), JSON.stringify(b.summary));
+  assert.equal(a.breaths.length, b.breaths.length);
+  assert.ok(PATTERN_IDS.includes(a.pattern));
+  assert.equal(a.code, '1-42');
+});
+
+test('reference equations give plausible values', () => {
+  const man = { age: 50, sex: 'M', heightCm: 175, weightKg: 75 };
+  const woman = { age: 50, sex: 'F', heightCm: 165, weightKg: 62 };
+  assert.ok(Math.abs(predictedPeakVO2(man) - 2500) < 150, String(predictedPeakVO2(man)));
+  assert.ok(Math.abs(predictedPeakVO2(woman) - 1550) < 150, String(predictedPeakVO2(woman)));
+  assert.equal(predictedPeakHR(man), 170);
+  assert.deepEqual(anaerobicThresholdPctPred({ ...man, age: 25 }), { mean: 50, lln: 40 });
+  assert.deepEqual(anaerobicThresholdPctPred({ ...man, age: 75 }), { mean: 60, lln: 50 });
+  // ventilatory efficiency reference: 27.9 + 0.106 x 50 - 0.0376 x 175 = 26.62
+  assert.ok(Math.abs(veVco2Nadir(man).mean - 26.62) < 0.01);
+});
+
+test('model obeys its own equations on every second', () => {
+  for (const pattern of PATTERN_IDS) {
+    const c = buildCase({ v: 1, seed: 9, pattern });
+    const run = simulate(c.truth.params, c.protocol.rampWPerMin);
+    const s = run.series;
+    for (let i = 0; i < s.t.length; i++) {
+      // ventilatory equation: VE = 863 VCO2 / (PaCO2 (1 - VD/VT))
+      const ve = 863 * (s.vco2[i] / 1000) / (s.paco2[i] * (1 - s.vdvt[i]));
+      assert.ok(Math.abs(ve - s.ve[i]) < 1e-6 * Math.max(1, s.ve[i]), `${pattern} t=${i}`);
+      assert.ok(Math.abs(s.f[i] - s.ve[i] / s.vt[i]) < 1e-9);
+      assert.ok(s.vt[i] > 0 && s.vt[i] <= c.spirometry.fvc, `${pattern} VT within VC`);
+      assert.ok(s.vdvt[i] > 0 && s.vdvt[i] < 1);
+      assert.ok(s.ve[i] <= c.truth.params.veCap + 1e-9, `${pattern} VE under the mechanical ceiling`);
+      if (s.phase[i] === PHASE.RAMP) assert.ok(s.vo2[i] <= c.truth.params.cap * 1.001, `${pattern} VO2 under capacity`);
+    }
+  }
+});
+
+test('breaths are ordered, finite and cover every phase', () => {
+  for (const pattern of PATTERN_IDS) {
+    const c = buildCase({ v: 1, seed: 3, pattern });
+    let last = -1;
+    const phases = new Set();
+    for (const b of c.breaths) {
+      assert.ok(b.t > last);
+      last = b.t;
+      phases.add(b.phase);
+      for (const k of ['vo2', 'vco2', 've', 'vt', 'f', 'petco2', 'peto2', 'hr', 'spo2', 'r']) assert.ok(Number.isFinite(b[k]), `${pattern} ${k}`);
+      assert.ok(b.vo2 > 0 && b.vco2 > 0 && b.ve > 0);
+    }
+    assert.equal(phases.size, 4);
+    assert.ok(c.summary.exerciseMinutes >= 3, `${pattern} ramp lasts at least 3 min`);
+  }
+});
+
+test('key steps are deterministic functions of the summary', () => {
+  const c = buildCase({ v: 1, seed: 11, pattern: 'pah' });
+  const peak = c.key.find((s) => s.id === 'peak');
+  assert.equal(peak.answer, c.summary.peakVO2Pct < 75 ? 'reduced' : 'normal');
+  const last = c.key.at(-1);
+  assert.equal(last.id, 'pattern');
+  assert.equal(last.answer, 'pah');
+  for (const s of c.key) assert.ok(s.options.some((o) => o.value === s.answer), s.id);
+});

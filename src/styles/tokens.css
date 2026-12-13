@@ -1,0 +1,189 @@
+/* All colours live here. MCW green and navy were sampled from the mcw.edu header and logo
+   (#2F6E66, #0E2B73). Swap these values if MCW Marketing supplies official codes. */
+:root {
+  --mcw-green: #2F6E66;
+  --mcw-navy: #0E2B73;
+
+  --bg: #FAFAF8;
+  --surface: #FFFFFF;
+  --surface-2: #F1F3F2;
+  --border: #D9DEDC;
+  --text: #1C2321;
+  --text-muted: #56615E;
+  --header-bg: var(--mcw-navy);
+  --header-text: #FFFFFF;
+  --accent-bar: var(--mcw-green);
+  --link: #245A53;
+
+  /* plot series: colour = which heart, dash = which relation */
+  --series-current: #2F6E66;   /* the ventricle you are changing */
+  --series-ref: #9AA3A0;       /* normal reference ventricle */
+  --series-snap: #0E2B73;      /* pinned snapshot */
+  --grid: #E6E9E8;
+  --axis: #56615E;
+
+  --flag: #9A6B12;             /* outside reference range (text only, never a fill) */
+  /* z-score graphic (ATS 2017 sample): the one place where a color is a fill; see CLAUDE.md */
+  --z-severe: #C8553D;
+  --z-moderate: #E8A04C;
+  --z-mild: #F2D95C;
+  --z-ok: #CFE8CC;
+  --flag-bg: #FBF4E6;
+  --focus: #0E2B73;
+  /* paper: the laboratory report sheets and the figures drawn on them (src/ui/palettes.js PAGE_PALETTE reads --fig-*) */
+  --paper-bg: #FFFFFF;
+  --paper-ink: #000000;
+  --paper-muted: #3D3D3D;
+  --paper-rule: #000000;
+  --paper-hair: #9A9A9A;
+  --paper-shade: #EFEFEF;
+  --paper-accent: #0E2B73;
+  --paper-flag: #A8321E;
+  --paper-mark: rgba(0, 0, 0, .06);
+  --fig-bg: #FFFFFF; --fig-grid: #E6E9E8; --fig-axis: #56615E; --fig-text: #1C2321;
+  --fig-measured: #2F6E66; --fig-predicted: #6B7774; --fig-lln: #0E2B73; --fig-rejected: #9AA3A0; --fig-second: #9A6B12; --fig-third: #0E2B73; --fig-mark: #56615E;
+  --fig-z-severe: #C8553D; --fig-z-moderate: #E8A04C; --fig-z-mild: #F2D95C; --fig-z-ok: #CFE8CC; --fig-star: #1C2321; --fig-halo: #FFFFFF;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111615;
+    --surface: #181E1D;
+    --surface-2: #1F2726;
+    --border: #2E3836;
+    --text: #E4E9E7;
+    --text-muted: #9BA7A4;
+    --header-bg: #0B1D4D;
+    --header-text: #EEF1F7;
+    --accent-bar: #3F8C82;
+    --link: #7CC2B8;
+    --series-current: #5FB3A7;
+    --series-ref: #6A7572;
+    --series-snap: #9DB2EC;
+    --grid: #252E2C;
+    --axis: #9BA7A4;
+    --flag: #E0B35F;
+    --flag-bg: #2A2416;
+    --z-severe: #B5432F;
+    --z-moderate: #C27A2C;
+    --z-mild: #B79D2F;
+    --z-ok: #3E7F63;
+    --focus: #9DB2EC;
+    --paper-bg: #181E1D;
+    --paper-ink: #E4E9E7;
+    --paper-muted: #A9B5B2;
+    --paper-rule: #B9C5C1;
+    --paper-hair: #4A5754;
+    --paper-shade: #1F2726;
+    --paper-accent: #9DB2EC;
+    --paper-flag: #F0907A;
+    --paper-mark: rgba(255, 255, 255, .06);
+    --fig-bg: #0A1311; --fig-grid: #16251F; --fig-axis: #7E918B; --fig-text: #D5E2DE;
+    --fig-measured: #5FD0BD; --fig-predicted: #8FA19B; --fig-lln: #A9BCF2; --fig-rejected: #6A7572; --fig-second: #E8B962; --fig-third: #A9BCF2; --fig-mark: #7E918B;
+    --fig-z-severe: #B5432F; --fig-z-moderate: #C27A2C; --fig-z-mild: #B79D2F; --fig-z-ok: #3E7F63; --fig-star: #D5E2DE; --fig-halo: #0A1311;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #111615;
+  --surface: #181E1D;
+  --surface-2: #1F2726;
+  --border: #2E3836;
+  --text: #E4E9E7;
+  --text-muted: #9BA7A4;
+  --header-bg: #0B1D4D;
+  --header-text: #EEF1F7;
+  --accent-bar: #3F8C82;
+  --link: #7CC2B8;
+  --series-current: #5FB3A7;
+  --series-ref: #6A7572;
+  --series-snap: #9DB2EC;
+  --grid: #252E2C;
+  --axis: #9BA7A4;
+  --flag: #E0B35F;
+  --flag-bg: #2A2416;
+  --z-severe: #B5432F;
+  --z-moderate: #C27A2C;
+  --z-mild: #B79D2F;
+  --z-ok: #3E7F63;
+  --focus: #9DB2EC;
+  --paper-bg: #181E1D;
+  --paper-ink: #E4E9E7;
+  --paper-muted: #A9B5B2;
+  --paper-rule: #B9C5C1;
+  --paper-hair: #4A5754;
+  --paper-shade: #1F2726;
+  --paper-accent: #9DB2EC;
+  --paper-flag: #F0907A;
+  --paper-mark: rgba(255, 255, 255, .06);
+  --fig-bg: #0A1311; --fig-grid: #16251F; --fig-axis: #7E918B; --fig-text: #D5E2DE;
+  --fig-measured: #5FD0BD; --fig-predicted: #8FA19B; --fig-lln: #A9BCF2; --fig-rejected: #6A7572; --fig-second: #E8B962; --fig-third: #A9BCF2; --fig-mark: #7E918B;
+  --fig-z-severe: #B5432F; --fig-z-moderate: #C27A2C; --fig-z-mild: #B79D2F; --fig-z-ok: #3E7F63; --fig-star: #D5E2DE; --fig-halo: #0A1311;
+  color-scheme: dark;
+}
+
+/* Paper is light whatever the screen theme is: a printed page keeps the light tokens even when the screen is dark (Ctrl+P from the practice
+   page, the quiz page or the Lab report). The tripled :root outranks both dark rules above. */
+@media print {
+  :root:root:root {
+    --bg: #FAFAF8;
+    --surface: #FFFFFF;
+    --surface-2: #F1F3F2;
+    --border: #D9DEDC;
+    --text: #1C2321;
+    --text-muted: #56615E;
+    --header-bg: var(--mcw-navy);
+    --header-text: #FFFFFF;
+    --accent-bar: var(--mcw-green);
+    --link: #245A53;
+    --series-current: #2F6E66;
+    --series-ref: #9AA3A0;
+    --series-snap: #0E2B73;
+    --grid: #E6E9E8;
+    --axis: #56615E;
+    --flag: #9A6B12;
+    --flag-bg: #FBF4E6;
+    --z-severe: #C8553D;
+    --z-moderate: #E8A04C;
+    --z-mild: #F2D95C;
+    --z-ok: #CFE8CC;
+    --focus: #0E2B73;
+    /* paper: the laboratory report sheets and the figures drawn on them (src/ui/palettes.js PAGE_PALETTE reads --fig-*) */
+    --paper-bg: #FFFFFF;
+    --paper-ink: #000000;
+    --paper-muted: #3D3D3D;
+    --paper-rule: #000000;
+    --paper-hair: #9A9A9A;
+    --paper-shade: #EFEFEF;
+    --paper-accent: #0E2B73;
+    --paper-flag: #A8321E;
+    --paper-mark: rgba(0, 0, 0, .06);
+    --fig-bg: #FFFFFF; --fig-grid: #E6E9E8; --fig-axis: #56615E; --fig-text: #1C2321;
+    --fig-measured: #2F6E66; --fig-predicted: #6B7774; --fig-lln: #0E2B73; --fig-rejected: #9AA3A0; --fig-second: #9A6B12; --fig-third: #0E2B73; --fig-mark: #56615E;
+    --fig-z-severe: #C8553D; --fig-z-moderate: #E8A04C; --fig-z-mild: #F2D95C; --fig-z-ok: #CFE8CC; --fig-star: #1C2321; --fig-halo: #FFFFFF;
+    color-scheme: light;
+  }
+}
+
+/* Dark "monitor" panels used for PV loops, pressure traces and echo screens in both themes.
+   Traces are brighter tints of the MCW green and navy. */
+:root {
+  --mon-bg: #0A1311;
+  --mon-grid: #16251F;
+  --mon-axis: #7E918B;
+  --mon-text: #D5E2DE;
+  --mon-current: #5FD0BD;
+  --mon-ref: #5E6D69;
+  --mon-snap: #A9BCF2;
+  --mon-flag: #E8B962;
+}
+
+:root {
+  --ink:var(--text); --muted:var(--text-muted); --paper:var(--bg); --panel:var(--surface);
+  --a:var(--series-current); --b:var(--series-snap);
+  --open:#259880; --cyclic:#d99629; --over:#cf604e; --closed:#d4dedb;
+  font-family:"Source Sans 3","Segoe UI",system-ui,-apple-system,sans-serif;
+  color:var(--ink);background:var(--paper);font-size:17px;
+}
