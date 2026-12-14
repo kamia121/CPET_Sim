@@ -1,0 +1,96 @@
+/**
+ * Pattern (archetype) parameter tables.
+ *
+ * A pattern is a set of ranges for the physiological parameters of src/core/model.js. A case draws
+ * one value from each range with its seeded stream, so every case of a pattern differs while keeping
+ * the pattern's defining features. Ranges are proposals grounded in the sources named in
+ * docs/PARAMETERS.md, which lists the reason for every range. They are not fitted to patient data.
+ *
+ * Parameter glossary (units):
+ *   capPct        VO2 capacity of the O2 transport/utilization chain, % of predicted peak VO2
+ *   atPct         VO2 at the anaerobic threshold, % of predicted peak VO2
+ *   slopeBelow    steady-state ΔVO2/ΔWR below the anaerobic threshold, mL/min/W
+ *   slopeAbove    steady-state ΔVO2/ΔWR above the anaerobic threshold, mL/min/W
+ *   tauO2         VO2 on-kinetics time constant, s
+ *   hrRest        resting HR, beats/min
+ *   hrPeakPct     HR reached at the VO2 capacity, % of predicted peak HR
+ *   o2pPlateau    null, or fraction of the rest-to-capacity VO2 range above which O2 pulse stops rising
+ *   paco2Rest     resting PaCO2 on the mouthpiece, mmHg
+ *   paco2Ex       PaCO2 set point during exercise up to the respiratory compensation point, mmHg
+ *   rcpFrac       position of respiratory compensation between the anaerobic threshold and capacity, 0-1
+ *   rcpDrop       fall in PaCO2 from respiratory compensation to capacity, mmHg
+ *   vdAlv         alveolar (high V/Q) dead space as a fraction of VT, added to anatomic dead space
+ *   fev1Pct       FEV1, % predicted (sets MVV = FEV1 x 40)
+ *   fvcPct        FVC, % predicted
+ *   icFracVC      resting IC as a fraction of FVC
+ *   vtMaxFracVC   VT plateau as a fraction of FVC
+ *   dhPer10       dynamic hyperinflation: fall in IC (L) per 10 L/min rise in VE
+ *   veCapPctMVV   mechanical ceiling on VE, % of MVV (above 100 means not limiting)
+ *   spo2Rest      resting SpO2, %
+ *   spo2Drop      fall in SpO2 at capacity, points
+ *   eovAmp        amplitude of oscillatory ventilation, fraction of VE (0 = none)
+ *   bmi           body mass index range used to draw weight, kg/m2
+ */
+
+/** @typedef {[number, number]} Range */
+
+const common = {
+  hrRest: [65, 85], paco2Rest: [36, 39], paco2Ex: [39, 41.5], rcpFrac: [0.45, 0.6], rcpDrop: [4, 7],
+  vdAlv: [0, 0.03], fev1Pct: [90, 110], fvcPct: [90, 110], icFracVC: [0.58, 0.66], vtMaxFracVC: [0.5, 0.6],
+  dhPer10: [0, 0], veCapPctMVV: [130, 140], spo2Rest: [97, 99], spo2Drop: [0, 1], eovAmp: [0, 0],
+  tauO2: [35, 45], o2pPlateau: null, bmi: [21, 28],
+};
+
+export const PATTERNS = Object.freeze({
+  normal: {
+    label: 'Normal response',
+    age: [25, 70], femaleP: 0.5,
+    ...common,
+    capPct: [92, 115], atPct: [52, 62], slopeBelow: [9.6, 10.8], slopeAbove: [9.4, 10.6], hrPeakPct: [95, 102],
+    stop: 'leg fatigue', indication: 'preoperative assessment of exercise capacity', meds: 'none',
+  },
+  heart_failure: {
+    label: 'Heart failure with reduced ejection fraction',
+    age: [45, 72], femaleP: 0.25,
+    ...common,
+    bmi: [22, 29], capPct: [40, 58], atPct: [26, 35], slopeBelow: [8.6, 9.6], slopeAbove: [4.5, 6.5], tauO2: [65, 95],
+    hrRest: [68, 88], hrPeakPct: [74, 86], o2pPlateau: [0.45, 0.62],
+    paco2Rest: [33, 36], paco2Ex: [33, 36.5], rcpFrac: [0.6, 0.8], rcpDrop: [2, 4],
+    vdAlv: [0.12, 0.19], fev1Pct: [78, 92], fvcPct: [76, 90], vtMaxFracVC: [0.45, 0.52],
+    spo2Drop: [0, 1], eovAmp: [0.12, 0.22], eovP: 0.4,
+    stop: 'dyspnea and leg fatigue', indication: 'exertional dyspnea, evaluation of functional capacity',
+    meds: 'beta-adrenergic blocker, diuretic, ACE inhibitor',
+  },
+  pah: {
+    label: 'Pulmonary arterial hypertension (pulmonary vascular disease)',
+    age: [30, 65], femaleP: 0.7,
+    ...common,
+    capPct: [42, 58], atPct: [26, 35], slopeBelow: [8.4, 9.4], slopeAbove: [4.5, 6.5], tauO2: [60, 85],
+    hrRest: [80, 95], hrPeakPct: [80, 92], o2pPlateau: [0.35, 0.55],
+    paco2Rest: [31, 34], paco2Ex: [30.5, 33.5], rcpFrac: [0.6, 0.8], rcpDrop: [1.5, 3],
+    vdAlv: [0.22, 0.3], fev1Pct: [84, 100], fvcPct: [84, 100],
+    spo2Rest: [95, 97], spo2Drop: [5, 10],
+    stop: 'dyspnea and lightheadedness', indication: 'unexplained exertional dyspnea', meds: 'none',
+  },
+  copd_dh: {
+    label: 'COPD with dynamic hyperinflation (ventilatory limitation)',
+    age: [55, 75], femaleP: 0.45,
+    ...common,
+    capPct: [92, 108], atPct: null, atRelLln: [0, 6], slopeBelow: [9.2, 10.2], slopeAbove: [9.0, 10.0], tauO2: [50, 70],
+    hrRest: [80, 95], hrPeakPct: [95, 100],
+    paco2Rest: [39, 42], paco2Ex: [40, 42.5], rcpFrac: [0.6, 0.7], rcpDrop: [0, 1],
+    vdAlv: [0.15, 0.22], fev1Pct: [26, 40], fvcPct: [68, 85], icFracVC: [0.5, 0.58], vtMaxFracVC: [0.42, 0.5],
+    dhPer10: [0.12, 0.2], veCapPctMVV: [92, 100], spo2Rest: [93, 96], spo2Drop: [1, 4],
+    stop: 'dyspnea', indication: 'exertional dyspnea out of proportion to spirometry', meds: 'inhaled bronchodilators',
+  },
+  deconditioning: {
+    label: 'Deconditioning',
+    age: [30, 65], femaleP: 0.5,
+    ...common,
+    bmi: [22, 30], capPct: [60, 73], atPct: null, atRelLln: [-5, 1], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2],
+    tauO2: [45, 60], hrRest: [82, 98], hrPeakPct: [96, 102],
+    stop: 'leg fatigue', indication: 'fatigue and exertional dyspnea after a prolonged illness', meds: 'none',
+  },
+});
+
+export const PATTERN_IDS = Object.freeze(Object.keys(PATTERNS));

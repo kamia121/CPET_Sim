@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPET Sim: nine-panel interpretation practice</title>
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-header">
+  <h1>CPET Sim</h1>
+  <p>Simulated breath-by-breath cardiopulmonary exercise tests for interpretation practice. Educational and uncalibrated: not for clinical decisions.</p>
+</header>
+<main>
+  <section class="controls" aria-label="Case controls">
+    <label>Pattern <select id="pattern"></select></label>
+    <button type="button" id="new-case">New case</button>
+    <label>Case code <input id="case-code" size="22" spellcheck="false"></label>
+    <button type="button" id="load-case">Load</button>
+    <label class="toggle"><input type="checkbox" id="show-summary" checked> Show summary table</label>
+    <span id="error" role="alert"></span>
+  </section>
+  <section aria-label="Clinical information" id="vignette"></section>
+  <section aria-label="Nine-panel display" id="panels" class="nine"></section>
+  <div class="lower">
+    <section id="summary-section" aria-label="Summary table"><h2>Summary</h2><div id="summary"></div></section>
+    <section aria-label="Interpretation"><h2>Interpretation <button type="button" id="reveal-all" class="link">Show the key</button></h2><div id="steps"></div></section>
+  </div>
+</main>
+<footer><p>Model parameters are grounded in published exercise physiology reference values (see docs/SOURCES.md in the repository); the cases are synthetic and contain no patient data. MIT licensed.</p></footer>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>

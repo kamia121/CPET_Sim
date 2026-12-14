@@ -1,0 +1,108 @@
+/**
+ * Case assembly: descriptor -> demographics -> parameters -> continuous model -> breaths -> summary -> key.
+ *
+ * A case is a pure function of its descriptor { v, seed, pattern }. The pattern is optional: when it
+ * is absent it is drawn from the seed, so a shared link (?case=1-<seed>) does not reveal the answer.
+ * Changing any draw order, range or model equation requires bumping GENERATOR_VERSION.
+ */
+import { createStream } from './prng.js';
+import { PATTERNS, PATTERN_IDS } from './patterns.js';
+import {
+  predictedPeakVO2, predictedPeakHR, predictedO2Pulse, predictedSpirometry, indirectMVV, anaerobicThresholdPctPred,
+} from './reference.js';
+import { simulateWithRamp } from './model.js';
+import { sampleBreaths } from './breaths.js';
+import { summarize } from './analysis.js';
+import { buildKey } from './key.js';
+
+export const GENERATOR_VERSION = 1;
+
+/** @typedef {{ v: number, seed: number, pattern?: string }} Descriptor */
+
+/** Encode as "1-123456" or "1-123456-heart_failure". */
+export function encodeDescriptor(d) {
+  return [d.v, d.seed >>> 0, d.pattern].filter((x) => x !== undefined && x !== null && x !== '').join('-');
+}
+
+/** @returns {Descriptor} */
+export function decodeDescriptor(text) {
+  const m = /^(\d+)-(\d+)(?:-([a-z_]+))?$/.exec(String(text || '').trim());
+  if (!m) throw new Error(`Unreadable case code "${text}"`);
+  const v = Number(m[1]);
+  if (v !== GENERATOR_VERSION) throw new Error(`Case code version ${v} is not supported by generator version ${GENERATOR_VERSION}`);
+  const pattern = m[3];
+  if (pattern && !PATTERNS[pattern]) throw new Error(`Unknown pattern "${pattern}"`);
+  return { v, seed: Number(m[2]) >>> 0, pattern };
+}
+
+const draw = (rng, range) => (Array.isArray(range) ? rng.range(range[0], range[1]) : range);
+
+/** @param {Descriptor} desc */
+export function buildCase(desc) {
+  const seed = desc.seed >>> 0;
+  const pick = createStream(seed, 'pattern');
+  const patternId = desc.pattern || PATTERN_IDS[pick.int(0, PATTERN_IDS.length - 1)];
+  const P = PATTERNS[patternId];
+
+  // demographics
+  const demo = createStream(seed, 'demographics');
+  const sex = demo.chance(P.femaleP) ? 'F' : 'M';
+  const age = Math.round(demo.range(P.age[0], P.age[1]));
+  const heightCm = Math.round(sex === 'M' ? 176 + 7 * demo.normal() : 163 + 6.5 * demo.normal());
+  const bmi = demo.range(P.bmi[0], P.bmi[1]);
+  const weightKg = Math.round(bmi * (heightCm / 100) ** 2);
+  const demographics = { age, sex, heightCm, weightKg };
+
+  const pred = { peakVO2: predictedPeakVO2(demographics), peakHR: predictedPeakHR(demographics), o2Pulse: predictedO2Pulse(demographics) };
+  const spiroPred = predictedSpirometry(demographics);
+
+  // physiology
+  const ph = createStream(seed, 'physiology');
+  const fev1 = spiroPred.fev1 * draw(ph, P.fev1Pct) / 100;
+  const fvc = Math.max(fev1 / 0.92, spiroPred.fvc * draw(ph, P.fvcPct) / 100);
+  const icFrac = draw(ph, P.icFracVC);
+  const mvv = indirectMVV(fev1);
+  const vo2Rest = 3.5 * weightKg * ph.range(0.92, 1.1); // 3.5 mL/kg/min
+  // unloaded cycling cost rises with body weight (WW-1975-UNL)
+  const vo2Unloaded = (5.8 * weightKg + 151) * ph.range(0.95, 1.08);
+  const capPct = draw(ph, P.capPct);
+  const atRef = anaerobicThresholdPctPred(demographics);
+  const atPct = P.atPct ? draw(ph, P.atPct) : atRef.lln + draw(ph, P.atRelLln);
+  // keep enough VO2 range above unloaded cycling for a readable ramp (a very small range gives a test
+  // of one or two minutes, which a laboratory would repeat at a lower ramp rate)
+  const cap = Math.max(capPct / 100 * pred.peakVO2, vo2Unloaded + 300);
+  const vo2AT = Math.min(cap - 120, Math.max(vo2Unloaded + 120, atPct / 100 * pred.peakVO2));
+  const hrPeak = draw(ph, P.hrPeakPct) / 100 * pred.peakHR;
+  const params = {
+    vo2Rest, vo2Unloaded, cap, vo2AT,
+    slopeBelow: draw(ph, P.slopeBelow), slopeAbove: draw(ph, P.slopeAbove), tauO2: draw(ph, P.tauO2),
+    rRest: ph.range(0.78, 0.86), s1: ph.range(0.94, 1.02), kx: ph.range(0.6, 0.85),
+    hrRest: draw(ph, P.hrRest), hrPeak,
+    o2pPlateau: P.o2pPlateau ? draw(ph, P.o2pPlateau) : null,
+    paco2Rest: draw(ph, P.paco2Rest), paco2Ex: draw(ph, P.paco2Ex), rcpFrac: draw(ph, P.rcpFrac), rcpDrop: draw(ph, P.rcpDrop),
+    vdAlv: draw(ph, P.vdAlv), fvc, icRest: icFrac * fvc, vtRest: 0.0075 * weightKg * ph.range(0.9, 1.15),
+    vtMaxFracVC: draw(ph, P.vtMaxFracVC), dhPer10: draw(ph, P.dhPer10), veCap: draw(ph, P.veCapPctMVV) / 100 * mvv,
+    spo2Rest: draw(ph, P.spo2Rest), spo2Drop: draw(ph, P.spo2Drop),
+    eovAmp: P.eovP && ph.chance(P.eovP) ? draw(ph, P.eovAmp) : 0, eovPeriod: ph.range(60, 90),
+  };
+
+  const run = simulateWithRamp(params);
+  const breaths = sampleBreaths(run, createStream(seed, 'breath-noise'));
+  const summary = summarize(breaths, {
+    tRamp0: run.tRamp0, tEnd: run.tEnd, mvv, pred, weightKg, ramp: run.rampWPerMin,
+  });
+
+  const c = {
+    descriptor: { v: GENERATOR_VERSION, seed, pattern: desc.pattern },
+    code: encodeDescriptor({ v: GENERATOR_VERSION, seed, pattern: desc.pattern }),
+    pattern: patternId, patternLabel: P.label,
+    demographics, pred,
+    spirometry: { fev1, fvc, fev1Pct: 100 * fev1 / spiroPred.fev1, fvcPct: 100 * fvc / spiroPred.fvc, ratio: fev1 / fvc, ic: params.icRest, mvv },
+    vignette: { indication: P.indication, meds: P.meds, stop: run.stopReason === 'ventilatory' ? 'dyspnea' : P.stop, hb: Number((sex === 'M' ? 14.5 : 13.2) + 0.6 * demo.normal()).toFixed(1) },
+    protocol: { rampWPerMin: run.rampWPerMin, tRamp0: run.tRamp0, tEnd: run.tEnd, rest: 180, unloaded: 180, recovery: 120 },
+    truth: { params, tAT: run.tAT, tRCP: run.tRCP, stopReason: run.stopReason, vo2RCP: run.vo2RCP },
+    breaths, summary,
+  };
+  c.key = buildKey(c);
+  return c;
+}
