@@ -8,7 +8,7 @@ import path from 'node:path';
 import { PATTERNS, PATTERN_IDS } from '../src/core/patterns.js';
 
 const KEYS = ['age', 'femaleP', 'bmi', 'capPct', 'atPct', 'atRelLln', 'slopeBelow', 'slopeAbove', 'tauO2', 'hrRest', 'hrPeakPct',
-  'o2pPlateau', 'paco2Rest', 'paco2Ex', 'rcpFrac', 'rcpDrop', 'vdAlv', 'fev1Pct', 'fvcPct', 'icFracVC', 'vtMaxFracVC', 'dhPer10',
+  'o2pPlateau', 'paco2Rest', 'paco2Ex', 'rcpFrac', 'rcpDrop', 'vdAlv', 'vdAlvRise', 'fev1Pct', 'fvcPct', 'icFracVC', 'vtMaxFracVC', 'dhPer10',
   'veCapPctMVV', 'spo2Rest', 'spo2Drop', 'eovAmp', 'eovP'];
 
 export function renderTable() {

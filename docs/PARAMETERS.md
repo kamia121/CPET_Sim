@@ -12,7 +12,7 @@ Low stroke volume reserve: capacity 40 to 58% of predicted, an early anaerobic t
 
 ## pah
 
-The same O2 transport limitation as heart failure (capacity, anaerobic threshold, O2 pulse, ΔVO2/ΔWR), with more dead space (vdAlv 0.22 to 0.30) and lower PaCO2 (30.5 to 33.5 mmHg), which gives a lowest VE/VCO2 in the 40s and a low, falling PETCO2. SpO2 falls 5 to 10 points with exercise (W6e-T6.1, Ch 9 branch point 4.3). Younger and mostly female demographics reflect pulmonary arterial hypertension cohorts and are a teaching choice.
+The same O2 transport limitation as heart failure (capacity, anaerobic threshold, O2 pulse, ΔVO2/ΔWR). Alveolar dead space starts moderate (vdAlv 0.09 to 0.14) and rises by 0.05 to 0.10 of VT toward peak (vdAlvRise), because poorly perfused units cannot be recruited as cardiac output fails to rise; PaCO2 falls from 32 to 35 mmHg at rest toward 26.5 to 29.5 mmHg at peak in proportion to work (progressive hyperventilation, paco2Progressive). Together these give a lowest VE/VCO2 in the 40s that barely falls from rest, and a PETCO2 that is low at rest and falls steadily, by about 2 mmHg to the anaerobic threshold and 3 to 4 mmHg to peak, the opposite of the small rise in heart failure (SUN-2001, YASUNOBU-2005). Resting SpO2 is normal (96 to 99%); the exercise fall is 2 to 11 points, so about three quarters of cases cross the 4-point limit, which reflects that not every patient desaturates, particularly in early disease without an intracardiac shunt (W6e-T6.1, Ch 9 branch point 4.3; physician review 2026-12-19). Younger and mostly female demographics reflect pulmonary arterial hypertension cohorts and are a teaching choice.
 
 ## copd_dh
 

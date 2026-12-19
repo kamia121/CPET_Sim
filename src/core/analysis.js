@@ -109,14 +109,24 @@ export function summarize(breaths, ctx) {
     if (roll[i] > nadir + 1.5 && ex[i].phase === PHASE.RAMP && ex[i].t > ctx.tRamp0 + 60) rcpIdx = i;
     else break;
   }
-  const rcp = rcpIdx >= 0 ? ex[rcpIdx] : null;
-  const slopeRegion = ex.filter((b) => !rcp || b.t < rcp.t);
-  const veVco2Slope = linreg(slopeRegion.map((b) => b.vco2 / 1000), slopeRegion.map((b) => b.ve)).slope;
+  let rcp = rcpIdx >= 0 ? ex[rcpIdx] : null;
 
   // anaerobic threshold by V-slope on 20-s averages of ramp data before respiratory compensation
-  const bins20 = binBreaths(breaths, 20).filter((b) => (b.phase === PHASE.RAMP || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60))
-    && (!rcp || b.t < rcp.t));
-  const vs = vSlope(bins20);
+  const vsBins = (until) => binBreaths(breaths, 20).filter((b) => (b.phase === PHASE.RAMP
+    || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60)) && (!until || b.t < until.t));
+  let vs = vSlope(vsBins(rcp));
+  // a VE/VCO2 that climbs steadily from early exercise (rising dead space, as in pulmonary vascular
+  // disease) is not respiratory compensation: if no break is found before it, search the whole ramp and
+  // keep the candidate only if it lies after the anaerobic threshold
+  if (rcp && !vs) {
+    vs = vSlope(vsBins(null));
+    if (vs) {
+      const tAtCand = ramp.find((b) => b.vo2 >= vs.vo2)?.t ?? Infinity;
+      if (rcp.t <= tAtCand) rcp = null;
+    }
+  }
+  const slopeRegion = ex.filter((b) => !rcp || b.t < rcp.t);
+  const veVco2Slope = linreg(slopeRegion.map((b) => b.vco2 / 1000), slopeRegion.map((b) => b.ve)).slope;
   let atBin = null;
   if (vs) atBin = ramp.reduce((best, b) => (Math.abs(b.vo2 - vs.vo2) < Math.abs(best.vo2 - vs.vo2) ? b : best), ramp[0]);
 

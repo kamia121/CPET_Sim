@@ -15,7 +15,7 @@ import { sampleBreaths } from './breaths.js';
 import { summarize } from './analysis.js';
 import { buildKey } from './key.js';
 
-export const GENERATOR_VERSION = 2;
+export const GENERATOR_VERSION = 3;
 
 /** @typedef {{ v: number, seed: number, pattern?: string }} Descriptor */
 
@@ -84,6 +84,7 @@ export function buildCase(desc) {
     vtMaxFracVC: draw(ph, P.vtMaxFracVC), dhPer10: draw(ph, P.dhPer10), veCap: draw(ph, P.veCapPctMVV) / 100 * mvv,
     spo2Rest: draw(ph, P.spo2Rest), spo2Drop: draw(ph, P.spo2Drop),
     eovAmp: P.eovP && ph.chance(P.eovP) ? draw(ph, P.eovAmp) : 0, eovPeriod: ph.range(60, 90),
+    vdAlvRise: draw(ph, P.vdAlvRise), paco2Progressive: Boolean(P.paco2Progressive),
   };
 
   const run = simulateWithRamp(params);
