@@ -15,7 +15,7 @@ test('every source id used in src/core is listed in docs/SOURCES.md', () => {
   const ids = new Set();
   for (const f of fs.readdirSync(path.join(root, 'src', 'core'))) {
     const text = fs.readFileSync(path.join(root, 'src', 'core', f), 'utf8');
-    for (const m of text.matchAll(/\b(W6e-[A-Z0-9.-]+[A-Z0-9]|WW-1975-UNL|CRAPO-1981)\b/g)) ids.add(m[1]);
+    for (const m of text.matchAll(/\b(W6e-[A-Z0-9.-]+[A-Z0-9]|WW-1975-UNL|GLI-GLOBAL-2022)\b/g)) ids.add(m[1]);
   }
   assert.ok(ids.size > 5);
   for (const id of ids) assert.match(sources, new RegExp(`\\| ${id.replace(/\./g, '\\.')} \\|`), `${id} missing from SOURCES.md`);

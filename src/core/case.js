@@ -15,7 +15,7 @@ import { sampleBreaths } from './breaths.js';
 import { summarize } from './analysis.js';
 import { buildKey } from './key.js';
 
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 
 /** @typedef {{ v: number, seed: number, pattern?: string }} Descriptor */
 

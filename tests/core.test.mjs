@@ -2,26 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCase, decodeDescriptor, encodeDescriptor, GENERATOR_VERSION } from '../src/core/case.js';
 import { PATTERN_IDS } from '../src/core/patterns.js';
-import { predictedPeakVO2, predictedPeakHR, anaerobicThresholdPctPred, veVco2Nadir } from '../src/core/reference.js';
+import { predictedPeakVO2, predictedPeakHR, anaerobicThresholdPctPred, veVco2Nadir, predictedSpirometry } from '../src/core/reference.js';
 import { simulate, PHASE } from '../src/core/model.js';
 
 test('descriptor round trip and hidden pattern', () => {
   const d = { v: GENERATOR_VERSION, seed: 123456 };
-  assert.equal(encodeDescriptor(d), '1-123456');
-  assert.deepEqual(decodeDescriptor('1-123456'), { v: 1, seed: 123456, pattern: undefined });
-  assert.deepEqual(decodeDescriptor('1-7-heart_failure'), { v: 1, seed: 7, pattern: 'heart_failure' });
-  assert.throws(() => decodeDescriptor('2-7'), /version/);
-  assert.throws(() => decodeDescriptor('1-7-asthma'), /Unknown pattern/);
+  const v = GENERATOR_VERSION;
+  assert.equal(encodeDescriptor(d), `${v}-123456`);
+  assert.deepEqual(decodeDescriptor(`${v}-123456`), { v, seed: 123456, pattern: undefined });
+  assert.deepEqual(decodeDescriptor(`${v}-7-heart_failure`), { v, seed: 7, pattern: 'heart_failure' });
+  assert.throws(() => decodeDescriptor(`${GENERATOR_VERSION + 1}-7`), /version/);
+  assert.throws(() => decodeDescriptor(`${GENERATOR_VERSION}-7-asthma`), /Unknown pattern/);
   assert.throws(() => decodeDescriptor('nonsense'), /Unreadable/);
 });
 
 test('a case is a pure function of its descriptor', () => {
-  const a = buildCase({ v: 1, seed: 42 });
-  const b = buildCase({ v: 1, seed: 42 });
+  const a = buildCase({ v: GENERATOR_VERSION, seed: 42 });
+  const b = buildCase({ v: GENERATOR_VERSION, seed: 42 });
   assert.equal(JSON.stringify(a.summary), JSON.stringify(b.summary));
   assert.equal(a.breaths.length, b.breaths.length);
   assert.ok(PATTERN_IDS.includes(a.pattern));
-  assert.equal(a.code, '1-42');
+  assert.equal(a.code, `${GENERATOR_VERSION}-42`);
 });
 
 test('reference equations give plausible values', () => {
@@ -34,6 +35,18 @@ test('reference equations give plausible values', () => {
   assert.deepEqual(anaerobicThresholdPctPred({ ...man, age: 75 }), { mean: 60, lln: 50 });
   // ventilatory efficiency reference: 27.9 + 0.106 x 50 - 0.0376 x 175 = 26.62
   assert.ok(Math.abs(veVco2Nadir(man).mean - 26.62) < 0.01);
+});
+
+test('GLI Global 2022 spirometry matches values computed from the published lookup table', () => {
+  // expected values computed outside JavaScript from the rspiro 0.5 lookup table (GLI-GLOBAL-2022)
+  const man = predictedSpirometry({ age: 50, sex: 'M', heightCm: 175, weightKg: 75 });
+  const woman = predictedSpirometry({ age: 50, sex: 'F', heightCm: 165, weightKg: 62 });
+  assert.ok(Math.abs(man.fev1 - 3.5736) < 0.001, String(man.fev1));
+  assert.ok(Math.abs(woman.fvc - 3.3577) < 0.001, String(woman.fvc));
+  for (const p of [man, woman]) {
+    assert.ok(p.fev1Lln < p.fev1 && p.fvcLln < p.fvc);
+    assert.ok(p.fev1 / p.fvc > 0.7 && p.fev1 / p.fvc < 0.85);
+  }
 });
 
 test('model obeys its own equations on every second', () => {
