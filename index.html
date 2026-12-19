@@ -19,10 +19,19 @@
     <label>Case code <input id="case-code" size="22" spellcheck="false"></label>
     <button type="button" id="load-case">Load</button>
     <label class="toggle"><input type="checkbox" id="show-summary" checked> Show summary table</label>
+    <label class="toggle"><input type="checkbox" id="show-report"> Show laboratory report</label>
     <span id="error" role="alert"></span>
+  </section>
+  <section class="controls display-controls" aria-label="Display options">
+    <label>Panel order <select id="layout"></select></label>
+    <label>Points <select id="avg"></select></label>
+    <label class="toggle"><input type="checkbox" id="show-ranges" checked> Normal ranges</label>
+    <label class="toggle"><input type="checkbox" id="show-slopes" checked> Slopes</label>
+    <div id="custom-layout" class="custom-layout" hidden></div>
   </section>
   <section aria-label="Clinical information" id="vignette"></section>
   <section aria-label="Nine-panel display" id="panels" class="nine"></section>
+  <section id="report-section" aria-label="Laboratory report" hidden><h2>Laboratory report</h2><div id="report"></div></section>
   <div class="lower">
     <section id="summary-section" aria-label="Summary table"><h2>Summary</h2><div id="summary"></div></section>
     <section aria-label="Interpretation"><h2>Interpretation <button type="button" id="reveal-all" class="link">Show the key</button></h2><div id="steps"></div></section>

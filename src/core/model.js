@@ -61,6 +61,8 @@ function softmin(a, b, s) {
  * @property {number} vtMaxFracVC
  * @property {number} dhPer10  L per 10 L/min
  * @property {number} veCap    L/min
+ * @property {number} [vdAlvRise] rise in alveolar dead space fraction from rest to capacity
+ * @property {boolean} [paco2Progressive] PaCO2 falls toward paco2Ex in proportion to work
  * @property {number} spo2Rest
  * @property {number} spo2Drop
  * @property {number} eovAmp
@@ -96,7 +98,10 @@ export function simulate(p, rampWPerMin) {
   const vtMax = p.vtMaxFracVC * p.fvc;
   const veK = 12 * vtMax;
 
-  const vdvtOf = (vt) => (0.13 + 0.06 * vt) / vt + p.vdAlv;
+  // alveolar dead space can rise with exercise when the pulmonary vascular bed cannot recruit (vdAlvRise,
+  // SUN-2001, YASUNOBU-2005)
+  const vdAlvAt = (frac) => p.vdAlv + (p.vdAlvRise || 0) * frac;
+  const vdvtOf = (vt, frac = 0) => (0.13 + 0.06 * vt) / vt + vdAlvAt(frac);
   // resting ventilation from the resting steady state
   const vco2Rest = p.rRest * p.vo2Rest;
   let veRest = 863 * (vco2Rest / 1000) / (p.paco2Rest * (1 - vdvtOf(p.vtRest)));
@@ -142,7 +147,11 @@ export function simulate(p, rampWPerMin) {
     if (phase === PHASE.REST) pa = p.paco2Rest;
     else if (phase === PHASE.RECOVERY) pa = paEnd;
     else {
-      pa = p.paco2Ex + (p.paco2Rest - p.paco2Ex) * Math.exp(-(t - rest) / 60);
+      // usually PaCO2 settles at its exercise set point within a minute; with progressive hyperventilation
+      // (pulmonary vascular disease, SUN-2001) it moves toward that set point in proportion to work
+      pa = p.paco2Progressive
+        ? p.paco2Rest + (p.paco2Ex - p.paco2Rest) * clamp01((vo2 - p.vo2Rest) / (p.cap - p.vo2Rest))
+        : p.paco2Ex + (p.paco2Rest - p.paco2Ex) * Math.exp(-(t - rest) / 60);
       if (vo2 > vo2RCP) pa -= p.rcpDrop * clamp01((vo2 - vo2RCP) / Math.max(50, p.cap - vo2RCP));
       paEnd = pa;
     }
@@ -153,9 +162,10 @@ export function simulate(p, rampWPerMin) {
       ? 1 + p.eovAmp * (1 - frac) * Math.sin(2 * Math.PI * t / p.eovPeriod) : 1;
 
     // ventilation and breathing pattern (fixed-point on VT)
-    let veDem = veRest, vdvt = vdvtOf(vt), icDyn = p.icRest;
+    const fracEx = phase === PHASE.REST ? 0 : frac;
+    let veDem = veRest, vdvt = vdvtOf(vt, fracEx), icDyn = p.icRest;
     for (let k = 0; k < 6; k++) {
-      vdvt = vdvtOf(vt);
+      vdvt = vdvtOf(vt, fracEx);
       veDem = osc * 863 * (vco2 / 1000) / (pa * (1 - vdvt));
       icDyn = p.icRest - p.dhPer10 * Math.max(0, veDem - veRest) / 10;
       const vtCap = Math.min(vtMax, 0.9 * icDyn);
@@ -169,7 +179,7 @@ export function simulate(p, rampWPerMin) {
     // end-tidal gases
     const vco2Swing = clamp01((vco2 - vco2Rest) / (2500 - vco2Rest));
     const anat = (0.13 + 0.06 * vt) / vt;
-    const dil = Math.min(0.5, 0.6 * p.vdAlv / (1 - anat));
+    const dil = Math.min(0.5, 0.6 * vdAlvAt(fracEx) / (1 - anat));
     const petco2 = (paAct - 2.5 + 6.5 * vco2Swing) * (1 - dil);
     const r = vco2 / vo2;
     const peto2 = PIO2 - petco2 * (FIO2 + (1 - FIO2) / r);

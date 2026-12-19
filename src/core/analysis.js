@@ -64,7 +64,7 @@ export function vSlope(bins) {
   const vo2 = xi > lo && xi < hi ? xi : xs[best.k];
   // a break in the last tenth of the range cannot be separated from end-exercise noise
   if ((vo2 - lo) / range > 0.9 || (vo2 - lo) / range < 0.1) return null;
-  return { vo2, s1: a.slope, s2: b.slope };
+  return { vo2, s1: a.slope, s2: b.slope, i1: a.intercept, i2: b.intercept };
 }
 
 /**
@@ -89,7 +89,8 @@ export function summarize(breaths, ctx) {
 
   // ΔVO2/ΔWR: regression after the kinetic delay (W6e-C7-WR)
   const slopeBins = ramp.filter((b) => b.t >= ctx.tRamp0 + 60);
-  const vo2wr = linreg(slopeBins.map((b) => b.wr), slopeBins.map((b) => b.vo2)).slope;
+  const wrFit = linreg(slopeBins.map((b) => b.wr), slopeBins.map((b) => b.vo2));
+  const vo2wr = wrFit.slope;
 
   // VE/VCO2 nadir (30-s rolling) and respiratory compensation point
   let nadir = Infinity, nadirIdx = -1;
@@ -109,14 +110,25 @@ export function summarize(breaths, ctx) {
     if (roll[i] > nadir + 1.5 && ex[i].phase === PHASE.RAMP && ex[i].t > ctx.tRamp0 + 60) rcpIdx = i;
     else break;
   }
-  const rcp = rcpIdx >= 0 ? ex[rcpIdx] : null;
-  const slopeRegion = ex.filter((b) => !rcp || b.t < rcp.t);
-  const veVco2Slope = linreg(slopeRegion.map((b) => b.vco2 / 1000), slopeRegion.map((b) => b.ve)).slope;
+  let rcp = rcpIdx >= 0 ? ex[rcpIdx] : null;
 
   // anaerobic threshold by V-slope on 20-s averages of ramp data before respiratory compensation
-  const bins20 = binBreaths(breaths, 20).filter((b) => (b.phase === PHASE.RAMP || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60))
-    && (!rcp || b.t < rcp.t));
-  const vs = vSlope(bins20);
+  const vsBins = (until) => binBreaths(breaths, 20).filter((b) => (b.phase === PHASE.RAMP
+    || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60)) && (!until || b.t < until.t));
+  let vs = vSlope(vsBins(rcp));
+  // a VE/VCO2 that climbs steadily from early exercise (rising dead space, as in pulmonary vascular
+  // disease) is not respiratory compensation: if no break is found before it, search the whole ramp and
+  // keep the candidate only if it lies after the anaerobic threshold
+  if (rcp && !vs) {
+    vs = vSlope(vsBins(null));
+    if (vs) {
+      const tAtCand = ramp.find((b) => b.vo2 >= vs.vo2)?.t ?? Infinity;
+      if (rcp.t <= tAtCand) rcp = null;
+    }
+  }
+  const slopeRegion = ex.filter((b) => !rcp || b.t < rcp.t);
+  const veFit = linreg(slopeRegion.map((b) => b.vco2 / 1000), slopeRegion.map((b) => b.ve));
+  const veVco2Slope = veFit.slope;
   let atBin = null;
   if (vs) atBin = ramp.reduce((best, b) => (Math.abs(b.vo2 - vs.vo2) < Math.abs(best.vo2 - vs.vo2) ? b : best), ramp[0]);
 
@@ -127,16 +139,18 @@ export function summarize(breaths, ctx) {
   return {
     peakVO2, peakVO2Pct: 100 * peakVO2 / ctx.pred.peakVO2, peakVO2PerKg: peakVO2 / ctx.weightKg,
     peakVCO2, peakRER: peakVCO2 / peakVO2, peakWR, unloadedVO2,
-    vo2wr,
+    vo2wr, vo2wrIntercept: wrFit.intercept,
     atVO2: vs ? vs.vo2 : null, atPctPred: vs ? 100 * vs.vo2 / ctx.pred.peakVO2 : null,
     atTime: atBin ? atBin.t : null, vSlopeS1: vs ? vs.s1 : null, vSlopeS2: vs ? vs.s2 : null,
+    vSlopeI1: vs ? vs.i1 : null, vSlopeI2: vs ? vs.i2 : null,
     petco2AtAT: atBin ? atBin.petco2 : null,
     rcpTime: rcp ? rcp.t : null,
     peakHR, hrReserve: ctx.pred.peakHR - peakHR, peakHRPct: 100 * peakHR / ctx.pred.peakHR,
     peakO2Pulse: peakVO2 / peakHR, peakO2PulsePct: 100 * (peakVO2 / peakHR) / ctx.pred.o2Pulse,
     peakVE, mvv: ctx.mvv, breathingReserve: ctx.mvv - peakVE, breathingReservePct: 100 * (ctx.mvv - peakVE) / ctx.mvv,
     peakVT, peakF,
-    veVco2Nadir: nadir, veVco2Slope,
+    veVco2Nadir: nadir, veVco2Slope, veVco2Intercept: veFit.intercept,
+    veVco2SlopeMaxVCO2: Math.max(...slopeRegion.map((b) => b.vco2)),
     spo2Rest, spo2Min,
     exerciseMinutes: (ctx.tEnd - ctx.tRamp0) / 60,
   };

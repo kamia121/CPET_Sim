@@ -8,6 +8,10 @@ This is an uncalibrated educational tool built from published reference values. 
 
 Normal response, heart failure with reduced ejection fraction, pulmonary arterial hypertension, COPD with dynamic hyperinflation, and deconditioning. Interstitial lung disease, myopathy, obesity, poor effort, hyperventilation and mixed patterns are planned.
 
+## Display options
+
+The nine panels can be drawn in the Wasserman 6e order (default), in the older nine-panel order that many laboratory printouts still use, or in a custom order chosen panel by panel and kept in the browser. Points can be shown for every breath or averaged (8-breath rolling, 10, 20 or 30 s). Shaded normal ranges and the measured slopes (ΔVO2/ΔWR, VE vs VCO2 slope, V-slope segments after reveal) can be switched on and off, and a laboratory-style report gives rest, anaerobic threshold and peak values with predicted values and GLI Global 2022 spirometry.
+
 ## Run locally
 
 Install Node.js 22 or newer, then:

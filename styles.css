@@ -59,3 +59,27 @@ fieldset.step legend { font-weight: 600; padding: 0 4px; }
 .reveal-card h3 { margin: 4px 0; }
 footer { max-width: 1260px; margin: 0 auto; padding: 0 20px 24px; font-size: .82rem; color: var(--text-muted); }
 @media (max-width: 600px) { .controls label { display: flex; flex-direction: column; width: 100%; } .controls label.toggle { flex-direction: row; gap: 6px; } .vignette div { flex-direction: column; gap: 0; } main { padding: 10px; } }
+.display-controls { margin-top: -4px; }
+.custom-layout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; width: 100%; }
+.custom-layout select { max-width: 100%; }
+.panel .band { stroke: none; }
+.panel .band.nr { fill: var(--fig-measured); opacity: .12; }
+.panel .band.nr-wedge { fill: var(--fig-measured); opacity: .22; }
+.panel .band.nr-hr { fill: var(--fig-second); opacity: .12; }
+.panel .band.warn { fill: #c0392b; opacity: .10; }
+.panel .band-label { font-size: 9px; }
+.panel .band-label.nr { fill: var(--fig-measured); }
+.panel .band-label.nr-hr { fill: var(--fig-second); }
+.panel .band-label.warn { fill: #a23224; }
+.panel .lln { stroke: var(--fig-lln); stroke-dasharray: 2 3; stroke-width: 1.2; }
+.panel .fit { stroke: var(--fig-text); stroke-width: 1.4; }
+.panel .slope-note { font-size: 10px; font-weight: 600; fill: var(--fig-text); }
+#report-section { margin: 12px 0; }
+.report-head { margin-bottom: 6px; color: var(--text-muted); }
+.report-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .report-grid { grid-template-columns: 1fr; } }
+table.report { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.report th, table.report td { padding: 2px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+table.report td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.report tr.group th { background: var(--surface-2); font-weight: 600; padding-top: 6px; }
+.panel .band-label, .panel .ref-label, .panel .slope-note, .panel .reveal-label { paint-order: stroke; stroke: var(--fig-bg); stroke-width: 3px; stroke-linejoin: round; }
