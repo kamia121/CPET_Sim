@@ -151,7 +151,23 @@ function submit(i) {
   if (next && !state.revealed) next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+function initTheme() {
+  const btn = $('#theme-toggle');
+  if (!btn) return;
+  const current = () => document.documentElement.getAttribute('data-theme')
+    || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const label = () => { btn.textContent = current() === 'dark' ? 'Light' : 'Dark'; };
+  btn.addEventListener('click', () => {
+    const next = current() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('cpet-theme', next); } catch { /* ignore storage errors */ }
+    label();
+  });
+  label();
+}
+
 function init() {
+  initTheme();
   const sel = $('#pattern');
   sel.innerHTML = `<option value="">Any pattern (hidden)</option>` + PATTERN_IDS.map((id) => `<option value="${id}">${esc(PATTERNS[id].label)}</option>`).join('');
   $('#new-case').addEventListener('click', () => load({ v: GENERATOR_VERSION, seed: randomSeed(), pattern: sel.value || undefined }));
