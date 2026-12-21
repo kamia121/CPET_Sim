@@ -15,7 +15,8 @@ Plain ES modules with JSDoc, no build step and no runtime dependencies. Node 22 
 | Path | Owns | May import |
 | --- | --- | --- |
 | `src/core/prng.js` | seeded random streams (never `Math.random`) | nothing |
-| `src/core/reference.js` | predicted values and interpretation limits, each with a source id | nothing |
+| `src/core/reference.js` | predicted values and interpretation limits, each with a source id | `gli-global-2022.js` (data only) |
+| `src/core/gli-global-2022.js` | GLI Global 2022 spirometry age splines (data) | nothing |
 | `src/core/patterns.js` | parameter ranges for each disease pattern | nothing |
 | `src/core/model.js` | continuous physiology at 1 s | nothing |
 | `src/core/breaths.js` | breath sampling and noise | `model.js` |

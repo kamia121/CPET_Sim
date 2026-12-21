@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildCase } from '../src/core/case.js';
 import { PATTERN_IDS } from '../src/core/patterns.js';
-import { renderPanels } from '../src/ui/panels.js';
+import { renderPanels, LAYOUTS, PANEL_DEFS, AVERAGING, averageBreaths } from '../src/ui/panels.js';
+import { reportTable } from '../src/ui/report.js';
 import { summaryRows } from '../src/ui/summary.js';
 
 test('nine panels render with numeric coordinates only', () => {
@@ -22,6 +23,39 @@ test('nine panels render with numeric coordinates only', () => {
   }
 });
 
+test('every layout, averaging mode and overlay renders without invalid numbers', () => {
+  const c = buildCase({ v: 1, seed: 7, pattern: 'pah' });
+  const all = Object.keys(PANEL_DEFS);
+  const layouts = [...Object.values(LAYOUTS).map((l) => l.panels), all.slice(0, 9), all.slice(all.length - 9)];
+  for (const layout of layouts) {
+    for (const a of AVERAGING) {
+      for (const flags of [{ ranges: true, slopes: true, reveal: true }, { ranges: false, slopes: false, reveal: false }]) {
+        const svgs = renderPanels(c, { layout, avg: a.id, ...flags });
+        assert.equal(svgs.length, 9);
+        svgs.forEach((s, i) => assert.doesNotMatch(s, /NaN|undefined|Infinity/, `${layout[i]} ${a.id}`));
+      }
+    }
+  }
+});
+
+test('time averaging reduces points, keeps phases apart and preserves the mean VO2', () => {
+  const c = buildCase({ v: 1, seed: 7, pattern: 'normal' });
+  const avg = averageBreaths(c.breaths, 's10');
+  assert.ok(avg.length < c.breaths.length / 2);
+  assert.equal(averageBreaths(c.breaths, 'roll8').length, c.breaths.length);
+  for (const p of avg) assert.ok(Number.isFinite(p.veVco2) && Number.isInteger(p.phase));
+});
+
+test('laboratory report hides the anaerobic threshold column until asked', () => {
+  const c = buildCase({ v: 1, seed: 7, pattern: 'heart_failure' });
+  const hidden = reportTable(c, { showAT: false }), shown = reportTable(c, { showAT: true });
+  assert.ok(hidden.rows.every((r) => r.at === '…'));
+  assert.ok(shown.rows.some((r) => r.at !== '…'));
+  const vo2 = shown.rows.find((r) => r.label === 'VO2 (mL/min)');
+  assert.equal(vo2.peak, String(Math.round(c.summary.peakVO2)));
+  for (const r of [...shown.rows, ...shown.spiro]) for (const v of Object.values(r)) assert.doesNotMatch(String(v), /NaN|undefined/);
+});
+
 test('summary rows are complete', () => {
   const rows = summaryRows(buildCase({ v: 1, seed: 5, pattern: 'copd_dh' }));
   assert.ok(rows.length >= 15);
@@ -30,7 +64,7 @@ test('summary rows are complete', () => {
 
 /** Teaching wording rules: say "anaerobic threshold", never a bare "threshold"; abbreviated units on screen. */
 test('on-screen wording follows the teaching rules', () => {
-  const files = ['index.html', 'src/ui/app.js', 'src/ui/panels.js', 'src/ui/summary.js', 'src/core/key.js'];
+  const files = ['index.html', 'src/ui/app.js', 'src/ui/panels.js', 'src/ui/summary.js', 'src/ui/report.js', 'src/core/key.js'];
   for (const f of files) {
     const text = fs.readFileSync(path.join(import.meta.dirname, '..', f), 'utf8')
       .split('\n').filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l)).join('\n');

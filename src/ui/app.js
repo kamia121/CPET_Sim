@@ -5,13 +5,21 @@
  */
 import { buildCase, decodeDescriptor, GENERATOR_VERSION } from '../core/case.js';
 import { PATTERNS, PATTERN_IDS } from '../core/patterns.js';
-import { renderPanels } from './panels.js';
+import { renderPanels, PANEL_DEFS, LAYOUTS, AVERAGING } from './panels.js';
+import { reportTable } from './report.js';
 import { summaryRows } from './summary.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const state = { c: null, step: 0, answers: [], revealed: false };
+
+// display preferences, kept in this browser only
+const PREF_KEY = 'cpet-sim-display';
+const prefs = Object.assign({ layout: 'w6e', custom: [...LAYOUTS.w6e.panels], avg: 'breath', ranges: true, slopes: true, report: false },
+  (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } })());
+const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* storage unavailable */ } };
+const currentLayout = () => (prefs.layout === 'custom' ? prefs.custom : (LAYOUTS[prefs.layout] || LAYOUTS.w6e).panels);
 
 function randomSeed() {
   const a = new Uint32Array(1);
@@ -51,7 +59,32 @@ function renderSummary(c) {
   const rows = summaryRows(c);
   return `<table class="summary"><thead><tr><th>Measurement</th><th>Value</th><th>Predicted or limit</th><th></th></tr></thead><tbody>${
     rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${esc(r.value)}</td><td class="num">${esc(r.ref)}</td><td class="flag">${r.flag ? '◆' : ''}</td></tr>`).join('')
-  }</tbody></table><p class="note">◆ outside the reference limit. Peak values are 30-s averages at end exercise; graphs show every breath.</p>`;
+  }</tbody></table><p class="note">◆ outside the reference limit. Peak values are 30-s averages at end exercise.</p>`;
+}
+
+function renderReport(c, showAT) {
+  const r = reportTable(c, { showAT });
+  const h = r.header;
+  const spiro = `<table class="report spiro"><thead><tr><th>Spirometry</th><th>Predicted</th><th>LLN</th><th>Measured</th><th>% pred</th></tr></thead><tbody>${
+    r.spiro.map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${x.pred}</td><td class="num">${x.lln}</td><td class="num">${x.meas}</td><td class="num">${x.pctPred}</td></tr>`).join('')}</tbody></table>`;
+  let group = '';
+  const body = r.rows.map((x) => {
+    const g = x.group !== group ? `<tr class="group"><th colspan="6">${esc(x.group)}</th></tr>` : '';
+    group = x.group;
+    return `${g}<tr><td>${esc(x.label)}</td><td class="num">${x.rest}</td><td class="num">${x.at}</td><td class="num">${x.peak}</td><td class="num">${esc(x.pred)}</td><td class="num">${x.pctPred}</td></tr>`;
+  }).join('');
+  return `<div class="report-head">${h.age} y ${h.sex === 'M' ? 'man' : 'woman'}, ${h.heightCm} cm, ${h.weightKg} kg (BMI ${h.bmi.toFixed(1)}). ${esc(h.protocol)}. Case ${esc(h.code)}.</div>
+    <div class="report-grid">${spiro}
+    <table class="report"><thead><tr><th>Exercise</th><th>Rest</th><th>AT</th><th>Peak</th><th>Predicted</th><th>Peak % pred</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="note">Spirometry predicted values and LLN: GLI Global 2022. Rest is the last 60 s of rest, AT the 20 s around the V-slope break, peak the last 30 s of exercise. VD/VT is estimated from PETCO2 and VT. ${showAT ? '' : 'The AT column (…) appears once you answer the anaerobic threshold step.'}</p>`;
+}
+
+function renderCustomLayout() {
+  const box = $('#custom-layout');
+  box.hidden = prefs.layout !== 'custom';
+  if (box.hidden) return;
+  box.innerHTML = prefs.custom.map((id, i) => `<label>${i + 1} <select data-slot="${i}">${
+    Object.entries(PANEL_DEFS).map(([k, d]) => `<option value="${k}"${k === id ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</select></label>`).join('');
 }
 
 function renderSteps(c) {
@@ -70,7 +103,7 @@ function renderSteps(c) {
   });
   if (state.revealed) {
     const score = c.key.filter((s, i) => state.answers[i] === s.answer).length;
-    out.push(`<div class="reveal-card"><h3>${esc(c.patternLabel)}</h3><p>${score} of ${c.key.length} steps matched the key. The anaerobic threshold (AT) and respiratory compensation point (RCP) found in the data are now marked on panels 3, 4, 5 and 7.</p>
+    out.push(`<div class="reveal-card"><h3>${esc(c.patternLabel)}</h3><p>${score} of ${c.key.length} steps matched the key. The anaerobic threshold (AT) and respiratory compensation point (RCP) found in the data are now marked on the time graphs and the V-slope graph.</p>
       <details><summary>Model parameters behind this case</summary>${renderTruth(c)}</details></div>`);
   }
   return out.join('');
@@ -96,7 +129,12 @@ function renderTruth(c) {
 function render() {
   const c = state.c;
   $('#vignette').innerHTML = renderVignette(c);
-  $('#panels').innerHTML = renderPanels(c, { reveal: state.revealed }).map((s) => `<div class="panel-wrap">${s}</div>`).join('');
+  $('#panels').innerHTML = renderPanels(c, {
+    reveal: state.revealed, layout: currentLayout(), avg: prefs.avg, ranges: prefs.ranges, slopes: prefs.slopes,
+  }).map((s) => `<div class="panel-wrap">${s}</div>`).join('');
+  const atStep = c.key.findIndex((s) => s.id === 'at');
+  $('#report').innerHTML = renderReport(c, state.revealed || state.answers[atStep] !== undefined);
+  $('#report-section').hidden = !prefs.report;
   $('#summary').innerHTML = renderSummary(c);
   $('#summary-section').hidden = !$('#show-summary').checked;
   $('#steps').innerHTML = renderSteps(c);
@@ -122,6 +160,29 @@ function init() {
     catch (e) { $('#error').textContent = e.message; }
   });
   $('#show-summary').addEventListener('change', () => { $('#summary-section').hidden = !$('#show-summary').checked; });
+  const lay = $('#layout');
+  lay.innerHTML = Object.entries(LAYOUTS).map(([k, l]) => `<option value="${k}">${esc(l.label)}</option>`).join('') + '<option value="custom">Custom</option>';
+  lay.value = prefs.layout;
+  $('#avg').innerHTML = AVERAGING.map((a) => `<option value="${a.id}">${esc(a.label)}</option>`).join('');
+  $('#avg').value = prefs.avg;
+  $('#show-ranges').checked = prefs.ranges;
+  $('#show-slopes').checked = prefs.slopes;
+  $('#show-report').checked = prefs.report;
+  renderCustomLayout();
+  const changed = () => { savePrefs(); renderCustomLayout(); render(); };
+  lay.addEventListener('change', () => {
+    if (lay.value === 'custom' && prefs.layout !== 'custom' && LAYOUTS[prefs.layout]) prefs.custom = [...LAYOUTS[prefs.layout].panels];
+    prefs.layout = lay.value; changed();
+  });
+  $('#avg').addEventListener('change', () => { prefs.avg = $('#avg').value; changed(); });
+  $('#show-ranges').addEventListener('change', () => { prefs.ranges = $('#show-ranges').checked; changed(); });
+  $('#show-slopes').addEventListener('change', () => { prefs.slopes = $('#show-slopes').checked; changed(); });
+  $('#show-report').addEventListener('change', () => { prefs.report = $('#show-report').checked; changed(); });
+  $('#custom-layout').addEventListener('change', (e) => {
+    const s = e.target.closest('select[data-slot]');
+    if (!s) return;
+    prefs.custom[Number(s.dataset.slot)] = s.value; changed();
+  });
   $('#reveal-all').addEventListener('click', () => {
     state.c.key.forEach((s, i) => { if (state.answers[i] === undefined) state.answers[i] = null; });
     state.step = state.c.key.length - 1; state.revealed = true; render();

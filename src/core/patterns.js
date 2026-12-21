@@ -17,9 +17,11 @@
  *   o2pPlateau    null, or fraction of the rest-to-capacity VO2 range above which O2 pulse stops rising
  *   paco2Rest     resting PaCO2 on the mouthpiece, mmHg
  *   paco2Ex       PaCO2 set point during exercise up to the respiratory compensation point, mmHg
+ *   paco2Progressive  true when PaCO2 falls toward paco2Ex in proportion to work instead of within a minute
  *   rcpFrac       position of respiratory compensation between the anaerobic threshold and capacity, 0-1
  *   rcpDrop       fall in PaCO2 from respiratory compensation to capacity, mmHg
  *   vdAlv         alveolar (high V/Q) dead space as a fraction of VT, added to anatomic dead space
+ *   vdAlvRise     rise in vdAlv from rest to the VO2 capacity (pulmonary vascular disease), fraction of VT
  *   fev1Pct       FEV1, % predicted (sets MVV = FEV1 x 40)
  *   fvcPct        FVC, % predicted
  *   icFracVC      resting IC as a fraction of FVC
@@ -36,7 +38,7 @@
 
 const common = {
   hrRest: [65, 85], paco2Rest: [36, 39], paco2Ex: [39, 41.5], rcpFrac: [0.45, 0.6], rcpDrop: [4, 7],
-  vdAlv: [0, 0.03], fev1Pct: [90, 110], fvcPct: [90, 110], icFracVC: [0.58, 0.66], vtMaxFracVC: [0.5, 0.6],
+  vdAlv: [0, 0.03], vdAlvRise: [0, 0], fev1Pct: [90, 110], fvcPct: [90, 110], icFracVC: [0.58, 0.66], vtMaxFracVC: [0.5, 0.6],
   dhPer10: [0, 0], veCapPctMVV: [130, 140], spo2Rest: [97, 99], spo2Drop: [0, 1], eovAmp: [0, 0],
   tauO2: [35, 45], o2pPlateau: null, bmi: [21, 28],
 };
@@ -67,9 +69,9 @@ export const PATTERNS = Object.freeze({
     ...common,
     capPct: [42, 58], atPct: [26, 35], slopeBelow: [8.4, 9.4], slopeAbove: [4.5, 6.5], tauO2: [60, 85],
     hrRest: [80, 95], hrPeakPct: [80, 92], o2pPlateau: [0.35, 0.55],
-    paco2Rest: [31, 34], paco2Ex: [30.5, 33.5], rcpFrac: [0.6, 0.8], rcpDrop: [1.5, 3],
-    vdAlv: [0.22, 0.3], fev1Pct: [84, 100], fvcPct: [84, 100],
-    spo2Rest: [95, 97], spo2Drop: [5, 10],
+    paco2Rest: [32, 35], paco2Ex: [26.5, 29.5], paco2Progressive: true, rcpFrac: [0.6, 0.8], rcpDrop: [1.5, 3],
+    vdAlv: [0.09, 0.14], vdAlvRise: [0.05, 0.1], fev1Pct: [84, 100], fvcPct: [84, 100],
+    spo2Rest: [96, 99], spo2Drop: [2, 11],
     stop: 'dyspnea and lightheadedness', indication: 'unexplained exertional dyspnea', meds: 'none',
   },
   copd_dh: {

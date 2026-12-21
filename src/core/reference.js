@@ -6,6 +6,8 @@
  * Units: VO2 mL/min, HR beats/min, O2 pulse mL/beat, VE L/min BTPS, volumes L, height cm, weight kg.
  */
 
+import { GLI_SPLINES, GLI_AGE_MIN, GLI_AGE_MAX } from './gli-global-2022.js';
+
 /** @typedef {{ age: number, sex: 'M'|'F', heightCm: number, weightKg: number }} Demographics */
 
 /**
@@ -71,13 +73,40 @@ export function veVco2Slope(d) {
 }
 
 /**
- * Spirometry predictions used only to build the vignette and MVV (Crapo 1981, source CRAPO-1981).
- * These are not GLI values and are labelled as approximate in the interface.
+ * GLI Global 2022 race-neutral equations (source GLI-GLOBAL-2022): M = exp(a0 + a1 ln(height cm) +
+ * a2 ln(age) + Mspline), S = exp(p0 + p1 ln(age) + Sspline), L constant. LLN = M (1 - 1.645 L S)^(1/L).
+ */
+const GLI_COEF = Object.freeze({
+  M: {
+    fev1: { a: [-11.399108, 2.462664, -0.011394], p: [-2.256278, 0.080729], L: 1.22703 },
+    fvc: { a: [-12.629131, 2.727421, 0.009174], p: [-2.195595, 0.068466], L: 0.9346 },
+  },
+  F: {
+    fev1: { a: [-10.901689, 2.385928, -0.076386], p: [-2.364047, 0.129402], L: 1.21388 },
+    fvc: { a: [-12.055901, 2.621579, -0.035975], p: [-2.310148, 0.120428], L: 0.899 },
+  },
+});
+
+function gliLms(d, param) {
+  const age = Math.min(GLI_AGE_MAX, Math.max(GLI_AGE_MIN, d.age));
+  // splines are tabulated at whole years; interpolate linearly for fractional ages
+  const i0 = Math.floor(age) - GLI_AGE_MIN, i1 = Math.min(i0 + 1, GLI_AGE_MAX - GLI_AGE_MIN), w = age - Math.floor(age);
+  const sp = GLI_SPLINES[d.sex][param], c = GLI_COEF[d.sex][param];
+  const mSpl = sp.mSpline[i0] * (1 - w) + sp.mSpline[i1] * w;
+  const sSpl = sp.sSpline[i0] * (1 - w) + sp.sSpline[i1] * w;
+  const M = Math.exp(c.a[0] + c.a[1] * Math.log(d.heightCm) + c.a[2] * Math.log(age) + mSpl);
+  const S = Math.exp(c.p[0] + c.p[1] * Math.log(age) + sSpl);
+  return { L: c.L, M, S, lln: M * (1 - 1.645 * c.L * S) ** (1 / c.L) };
+}
+
+/**
+ * Predicted FEV1 and FVC (L) with their lower limits of normal, GLI Global 2022 (GLI-GLOBAL-2022).
+ * Used to build the vignette and the indirect MVV. Ages outside 18 to 90 are clamped.
+ * @param {Demographics} d
  */
 export function predictedSpirometry(d) {
-  const h = d.heightCm, a = d.age;
-  if (d.sex === 'M') return { fev1: 0.0414 * h - 0.0244 * a - 2.19, fvc: 0.06 * h - 0.0214 * a - 4.65 };
-  return { fev1: 0.0342 * h - 0.0255 * a - 1.578, fvc: 0.0491 * h - 0.0216 * a - 3.59 };
+  const fev1 = gliLms(d, 'fev1'), fvc = gliLms(d, 'fvc');
+  return { fev1: fev1.M, fvc: fvc.M, fev1Lln: fev1.lln, fvcLln: fvc.lln };
 }
 
 /** Indirect MVV = FEV1 x 40 (W6e-C7-BR). */
