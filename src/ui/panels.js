@@ -183,6 +183,12 @@ export const AVERAGING = Object.freeze([
   { id: 's30', label: '30-s average' },
 ]);
 
+/**
+ * Averaging shown first. Laboratory printouts and textbook graphs use 10- to 20-s averages (W6e-C6-PEAK);
+ * unaveraged breaths scatter far more than the traces a reader is used to.
+ */
+export const DEFAULT_AVERAGING = 's10';
+
 const SUMMED = ['wr', 'vo2', 'vco2', 've', 'vt', 'f', 'petco2', 'peto2', 'hr', 'spo2', 'ic'];
 
 function meanOf(list, t, phase) {
@@ -212,15 +218,23 @@ export function averageBreaths(breaths, mode = 'breath') {
     });
   }
   const width = Number(mode.slice(1));
-  const out = [];
-  let cur = [], key = null;
+  const groups = [];
+  let key = null;
   for (const b of breaths) {
     const k = `${b.phase}:${Math.floor(b.t / width)}`;
-    if (k !== key && cur.length) { out.push(meanOf(cur, cur.reduce((a, x) => a + x.t, 0) / cur.length, cur[0].phase)); cur = []; }
-    key = k; cur.push(b);
+    if (k !== key) groups.push([]);
+    key = k;
+    groups[groups.length - 1].push(b);
   }
-  if (cur.length) out.push(meanOf(cur, cur.reduce((a, x) => a + x.t, 0) / cur.length, cur[0].phase));
-  return out;
+  // a phase can end just after a bin starts; one or two breaths alone would plot as an outlier, so they
+  // join the bin before them
+  const merged = [];
+  for (const g of groups) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev[0].phase === g[0].phase && g.length <= prev.length / 2) prev.push(...g);
+    else merged.push(g);
+  }
+  return merged.map((g) => meanOf(g, g.reduce((a, x) => a + x.t, 0) / g.length, g[0].phase));
 }
 
 /**

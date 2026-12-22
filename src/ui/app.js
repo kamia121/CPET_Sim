@@ -5,7 +5,7 @@
  */
 import { buildCase, decodeDescriptor, GENERATOR_VERSION } from '../core/case.js';
 import { PATTERNS, PATTERN_IDS } from '../core/patterns.js';
-import { renderPanels, PANEL_DEFS, LAYOUTS, AVERAGING } from './panels.js';
+import { renderPanels, PANEL_DEFS, LAYOUTS, AVERAGING, DEFAULT_AVERAGING } from './panels.js';
 import { reportTable } from './report.js';
 import { summaryRows } from './summary.js';
 
@@ -15,9 +15,17 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const state = { c: null, step: 0, answers: [], revealed: false };
 
 // display preferences, kept in this browser only
-const PREF_KEY = 'cpet-sim-display';
-const prefs = Object.assign({ layout: 'w6e', custom: [...LAYOUTS.w6e.panels], avg: 'breath', ranges: true, slopes: true, report: false },
-  (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } })());
+const PREF_KEY = 'cpet-sim-display-2';
+const OLD_PREF_KEY = 'cpet-sim-display'; // saved when every breath was the default: keep all but the averaging
+const prefs = Object.assign({ layout: 'w6e', custom: [...LAYOUTS.w6e.panels], avg: DEFAULT_AVERAGING, ranges: true, slopes: true, report: false },
+  (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PREF_KEY));
+      if (saved) return saved;
+      const { avg, ...rest } = JSON.parse(localStorage.getItem(OLD_PREF_KEY)) || {};
+      return rest;
+    } catch { return {}; }
+  })());
 const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* storage unavailable */ } };
 const currentLayout = () => (prefs.layout === 'custom' ? prefs.custom : (LAYOUTS[prefs.layout] || LAYOUTS.w6e).panels);
 

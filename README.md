@@ -1,6 +1,6 @@
 # CPET Sim
 
-Simulated breath-by-breath cardiopulmonary exercise tests for interpretation practice. Each case is generated from a small physiological model, drawn in the Wasserman 6e nine-panel layout with one dot per breath, and comes with a summary table and a step-by-step interpretation that is revealed after the learner commits to each answer.
+Simulated breath-by-breath cardiopulmonary exercise tests for interpretation practice. Each case is generated from a small physiological model, drawn in the Wasserman 6e nine-panel layout (10-s averages by default, or one dot per breath), and comes with a summary table and a step-by-step interpretation that is revealed after the learner commits to each answer.
 
 This is an uncalibrated educational tool built from published reference values. The cases are synthetic and contain no patient data. It must not be used for clinical decisions.
 
@@ -10,7 +10,7 @@ Normal response, heart failure with reduced ejection fraction, pulmonary arteria
 
 ## Display options
 
-The nine panels can be drawn in the Wasserman 6e order (default), in the older nine-panel order that many laboratory printouts still use, or in a custom order chosen panel by panel and kept in the browser. Points can be shown for every breath or averaged (8-breath rolling, 10, 20 or 30 s). Shaded normal ranges and the measured slopes (ΔVO2/ΔWR, VE vs VCO2 slope, V-slope segments after reveal) can be switched on and off, and a laboratory-style report gives rest, anaerobic threshold and peak values with predicted values and GLI Global 2022 spirometry.
+The nine panels can be drawn in the Wasserman 6e order (default), in the older nine-panel order that many laboratory printouts still use, or in a custom order chosen panel by panel and kept in the browser. Points are 10-s averages by default, as on most laboratory printouts, and can be switched to every breath, an 8-breath rolling average, or 20- or 30-s averages. Shaded normal ranges and the measured slopes (ΔVO2/ΔWR, VE vs VCO2 slope, V-slope segments after reveal) can be switched on and off, and a laboratory-style report gives rest, anaerobic threshold and peak values with predicted values and GLI Global 2022 spirometry.
 
 ## Run locally
 
