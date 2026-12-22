@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildCase } from '../src/core/case.js';
 import { PATTERN_IDS } from '../src/core/patterns.js';
-import { renderPanels, LAYOUTS, PANEL_DEFS, AVERAGING, averageBreaths } from '../src/ui/panels.js';
+import { renderPanels, LAYOUTS, PANEL_DEFS, AVERAGING, DEFAULT_AVERAGING, averageBreaths } from '../src/ui/panels.js';
 import { reportTable } from '../src/ui/report.js';
 import { summaryRows } from '../src/ui/summary.js';
 
@@ -19,6 +19,18 @@ test('nine panels render with numeric coordinates only', () => {
         assert.doesNotMatch(s, /NaN|undefined|Infinity/, `${pattern} panel ${i + 1}`);
       });
       assert.ok((svgs[0].match(/<circle /g) || []).length > 200, 'panel 1 has breath dots');
+    }
+  }
+});
+
+test('the panels named by the SpO2 step draw a SpO2 dot for every breath', () => {
+  for (const pattern of PATTERN_IDS) {
+    const c = buildCase({ v: 1, seed: 5, pattern });
+    const svgs = renderPanels(c);
+    for (const n of c.key.find((s) => s.id === 'spo2').panels) {
+      assert.match(svgs[n - 1], /SpO2 \(%\)/);
+      const dots = svgs[n - 1].match(/<g class="dots c-wr">(.*?)<\/g>/)[1].match(/<circle /g) || [];
+      assert.equal(dots.length, c.breaths.length, `${pattern} panel ${n}`);
     }
   }
 });
@@ -44,6 +56,20 @@ test('time averaging reduces points, keeps phases apart and preserves the mean V
   assert.ok(avg.length < c.breaths.length / 2);
   assert.equal(averageBreaths(c.breaths, 'roll8').length, c.breaths.length);
   for (const p of avg) assert.ok(Number.isFinite(p.veVco2) && Number.isInteger(p.phase));
+});
+
+test('a time average at the end of the ramp is not a stray breath or two', () => {
+  for (const pattern of PATTERN_IDS) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const c = buildCase({ v: 1, seed, pattern });
+      const last = averageBreaths(c.breaths, 's10').filter((p) => p.phase === 2).at(-1);
+      assert.ok(c.protocol.tEnd - last.t > 1.5, `${pattern} seed ${seed}: last average at ${c.protocol.tEnd - last.t} s before the end`);
+    }
+  }
+});
+
+test('the default averaging is one of the choices on screen', () => {
+  assert.ok(AVERAGING.some((a) => a.id === DEFAULT_AVERAGING));
 });
 
 test('laboratory report hides the anaerobic threshold column until asked', () => {

@@ -226,7 +226,7 @@ button.link:hover:not(:disabled) {
 .panel .wr-line { fill: none; stroke: var(--fig-second); stroke-width: 1.6; }
 .panel .c-a, .panel .dots.c-a circle { fill: var(--fig-measured); }
 .panel .c-b, .panel .dots.c-b circle { fill: var(--fig-lln); }
-.panel .c-wr { fill: var(--fig-second); }
+.panel .c-wr, .panel .dots.c-wr circle { fill: var(--fig-second); }
 .panel text.c-a { fill: var(--fig-measured); }
 .panel text.c-b { fill: var(--fig-lln); }
 .panel text.c-wr { fill: var(--fig-second); }

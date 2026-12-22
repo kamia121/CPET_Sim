@@ -10,9 +10,9 @@
  *   4 VE/VO2 and VE/VCO2 vs time                    4 VE vs VCO2
  *   5 VE vs time                                    5 VCO2 and HR vs VO2 (V-slope)
  *   6 VE vs VCO2                                    6 VE/VO2 and VE/VCO2 vs time
- *   7 PETO2 and PETCO2 vs time                      7 VT vs VE
+ *   7 PETO2, PETCO2 and SpO2 vs time                7 VT vs VE
  *   8 RER vs time                                   8 RER and estimated VD/VT vs VO2
- *   9 VT vs VE                                      9 PETO2 and PETCO2 vs time
+ *   9 VT vs VE                                      9 PETO2, PETCO2 and SpO2 vs time
  *
  * Optional overlays: shaded normal ranges built from src/core/reference.js (the same limits as the key)
  * and the slopes a laboratory prints (ΔVO2/ΔWR, VE vs VCO2 slope, V-slope segments after reveal).
@@ -65,14 +65,14 @@ class Panel {
       out.push(`<line class="grid" x1="${px}" y1="${M.t}" x2="${px}" y2="${M.t + PH}"/>`);
       out.push(`<text class="tick" x="${px}" y="${M.t + PH + 13}" text-anchor="middle">${fmt(v)}</text>`);
     }
-    for (let v = Math.ceil(yl.min / ys) * ys; v <= yl.max + 1e-9; v += ys) {
+    for (let v = Math.ceil(yl.min / ys) * ys; v <= (yl.tickMax ?? yl.max) + 1e-9; v += ys) {
       const py = this.syl(v);
       out.push(`<line class="grid" x1="${M.l}" y1="${py}" x2="${M.l + PW}" y2="${py}"/>`);
       out.push(`<text class="tick ${yl.cls || ''}" x="${M.l - 5}" y="${py + 3.5}" text-anchor="end">${fmt(v)}</text>`);
     }
     if (yr) {
       const rs = niceStep(yr.max - yr.min, 5);
-      for (let v = Math.ceil(yr.min / rs) * rs; v <= yr.max + 1e-9; v += rs) {
+      for (let v = Math.ceil(yr.min / rs) * rs; v <= (yr.tickMax ?? yr.max) + 1e-9; v += rs) {
         out.push(`<text class="tick ${yr.cls || ''}" x="${M.l + PW + 5}" y="${this.syr(v) + 3.5}">${fmt(v)}</text>`);
       }
       out.push(`<text class="axis-label ${yr.cls || ''}" transform="translate(${W - 8},${M.t + PH / 2}) rotate(90)" text-anchor="middle">${esc(yr.label)}</text>`);
@@ -183,6 +183,12 @@ export const AVERAGING = Object.freeze([
   { id: 's30', label: '30-s average' },
 ]);
 
+/**
+ * Averaging shown first. Laboratory printouts and textbook graphs use 10- to 20-s averages (W6e-C6-PEAK);
+ * unaveraged breaths scatter far more than the traces a reader is used to.
+ */
+export const DEFAULT_AVERAGING = 's10';
+
 const SUMMED = ['wr', 'vo2', 'vco2', 've', 'vt', 'f', 'petco2', 'peto2', 'hr', 'spo2', 'ic'];
 
 function meanOf(list, t, phase) {
@@ -212,15 +218,23 @@ export function averageBreaths(breaths, mode = 'breath') {
     });
   }
   const width = Number(mode.slice(1));
-  const out = [];
-  let cur = [], key = null;
+  const groups = [];
+  let key = null;
   for (const b of breaths) {
     const k = `${b.phase}:${Math.floor(b.t / width)}`;
-    if (k !== key && cur.length) { out.push(meanOf(cur, cur.reduce((a, x) => a + x.t, 0) / cur.length, cur[0].phase)); cur = []; }
-    key = k; cur.push(b);
+    if (k !== key) groups.push([]);
+    key = k;
+    groups[groups.length - 1].push(b);
   }
-  if (cur.length) out.push(meanOf(cur, cur.reduce((a, x) => a + x.t, 0) / cur.length, cur[0].phase));
-  return out;
+  // a phase can end just after a bin starts; one or two breaths alone would plot as an outlier, so they
+  // join the bin before them
+  const merged = [];
+  for (const g of groups) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev[0].phase === g[0].phase && g.length <= prev.length / 2) prev.push(...g);
+    else merged.push(g);
+  }
+  return merged.map((g) => meanOf(g, g.reduce((a, x) => a + x.t, 0) / g.length, g[0].phase));
 }
 
 /**
@@ -243,7 +257,7 @@ export const PANEL_DEFS = Object.freeze({
   veq_time: { label: 'VE/VO2 and VE/VCO2 vs time', draw: drawVeqTime },
   ve_time: { label: 'VE vs time', draw: drawVeTime },
   ve_vco2: { label: 'VE vs VCO2', draw: drawVeVco2 },
-  pet_time: { label: 'PETO2 and PETCO2 vs time', draw: drawPetTime },
+  pet_time: { label: 'PETO2, PETCO2 and SpO2 vs time', draw: drawPetTime },
   rer_time: { label: 'RER vs time', draw: drawRerTime },
   vt_ve: { label: 'VT vs VE', draw: drawVtVe },
   ve_vo2: { label: 'VE vs VO2', draw: drawVeVo2 },
@@ -501,11 +515,23 @@ function drawVeVco2(ctx, num) {
   return p;
 }
 
+/**
+ * End-tidal gases with SpO2 in its own strip along the top. On a shared scale the SpO2 dots would fall
+ * among the PETCO2 dots, so the axes run past their last tick to leave room for the strip.
+ */
 function drawPetTime(ctx, num) {
-  const { b } = ctx;
-  const p = make(ctx, num, 'End-tidal PO2 and PCO2', ctx.tx,
-    { min: 60, max: 140, label: 'PETO2 (mmHg)', cls: 'c-a' }, { min: 10, max: 60, label: 'PETCO2 (mmHg)', cls: 'c-b' });
+  const { b, m } = ctx;
+  const p = make(ctx, num, 'End-tidal gases and SpO2', ctx.tx,
+    { min: 60, max: 172, tickMax: 140, label: 'PETO2 (mmHg)', cls: 'c-a' }, { min: 10, max: 80, tickMax: 60, label: 'PETCO2 (mmHg)', cls: 'c-b' });
+  const strip = (spo2) => 146 + (Math.max(spo2, 78) - 80) * 1.2; // 80 to 100% in units of the left axis
+  if (ctx.ranges) p.band(strip(m.spo2Rest - LIMITS.spo2DropSignificant.value + 0.5), strip(100), 'nr-hr');
   phaseLines(ctx, p);
+  p.parts.push(`<line class="frame" x1="${M.l}" y1="${p.syl(142)}" x2="${M.l + PW}" y2="${p.syl(142)}"/>`);
+  for (const v of [80, 90, 100]) {
+    p.parts.push(`<text class="tick c-wr" x="${M.l - 5}" y="${(p.syl(strip(v)) + 3.5).toFixed(1)}" text-anchor="end">${v}</text>`);
+  }
+  p.labels.push(`<text class="band-label nr-hr" x="${M.l + 4}" y="${(p.syl(strip(80)) + 1).toFixed(1)}">SpO2 (%)</text>`);
+  p.dots(b.map((x) => ({ x: tmin(x.t), y: strip(x.spo2), rec: ctx.rec(x) })), 'c-wr');
   p.dots(b.map((x) => ({ x: tmin(x.t), y: x.peto2, rec: ctx.rec(x) })), 'c-a');
   p.dots(b.map((x) => ({ x: tmin(x.t), y: x.petco2, rec: ctx.rec(x) })), 'c-b', true);
   timeMarks(ctx, p);

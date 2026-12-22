@@ -4,7 +4,7 @@ This file is the single set of instructions for every model or person that chang
 
 ## What this is
 
-A static web app that generates simulated breath-by-breath cardiopulmonary exercise tests (CPET) on a cycle ergometer, draws them in the Wasserman 6e nine-panel layout with one dot per breath, asks the learner to interpret them step by step, then reveals a key. It is an uncalibrated teaching tool for pulmonary and critical care fellows. It makes no clinical claim.
+A static web app that generates simulated breath-by-breath cardiopulmonary exercise tests (CPET) on a cycle ergometer, draws them in the Wasserman 6e nine-panel layout (10-s averages by default, or one dot per breath), asks the learner to interpret them step by step, then reveals a key. It is an uncalibrated teaching tool for pulmonary and critical care fellows. It makes no clinical claim.
 
 ## Stack
 
