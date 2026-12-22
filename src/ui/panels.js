@@ -25,7 +25,7 @@
 import { PHASE } from '../core/model.js';
 import { LIMITS, anaerobicThresholdPctPred, veVco2Nadir, veVco2Slope } from '../core/reference.js';
 
-const W = 360, H = 250, M = { l: 46, r: 46, t: 26, b: 34 };
+const W = 360, H = 246, M = { l: 46, r: 46, t: 26, b: 30 };
 const PW = W - M.l - M.r, PH = H - M.t - M.b;
 
 function niceStep(span, n) {
@@ -39,6 +39,8 @@ function niceMax(v, n = 5) {
   return Math.ceil(v / st) * st;
 }
 const fmt = (v) => (Math.abs(v) >= 10 || v === 0 ? String(Math.round(v)) : String(Number(v.toFixed(2))));
+/** Width of a 10 px tick label: about 6 px a digit, 3 px a point or minus sign. */
+const tickWidth = (text) => [...text].reduce((a, ch) => a + (/\d/.test(ch) ? 6 : 3), 0);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -56,12 +58,15 @@ class Panel {
     this.under = []; // shaded ranges, drawn beneath the grid lines and dots
     this.parts = [];
     this.notes = [];
-    this.labels = []; // band labels, drawn above the dots
+    this.labels = []; // free labels, drawn above the dots
+    this.refs = []; // labels of horizontal lines, placed clear of the notes in svg()
+    this.bands = []; // labels of horizontal ranges, placed clear of the line labels in svg()
     this.dotR = 1.7;
   }
   axes() {
     const { x, yl, yr } = this;
     const out = [];
+    let wl = 0, wr = 0; // widest tick label on each side; the axis titles sit just outside it
     const xs = niceStep(x.max - x.min, 5), ys = niceStep(yl.max - yl.min, 5);
     for (let v = Math.ceil(x.min / xs) * xs; v <= x.max + 1e-9; v += xs) {
       const px = this.sx(v);
@@ -72,17 +77,19 @@ class Panel {
       const py = this.syl(v);
       out.push(`<line class="grid" x1="${M.l}" y1="${py}" x2="${M.l + PW}" y2="${py}"/>`);
       out.push(`<text class="tick ${yl.cls || ''}" x="${M.l - 5}" y="${py + 3.5}" text-anchor="end">${fmt(v)}</text>`);
+      wl = Math.max(wl, tickWidth(fmt(v)));
     }
     if (yr) {
       const rs = niceStep(yr.max - yr.min, 5);
       for (let v = Math.ceil(yr.min / rs) * rs; v <= (yr.tickMax ?? yr.max) + 1e-9; v += rs) {
         out.push(`<text class="tick ${yr.cls || ''}" x="${M.l + PW + 5}" y="${this.syr(v) + 3.5}">${fmt(v)}</text>`);
+        wr = Math.max(wr, tickWidth(fmt(v)));
       }
-      out.push(`<text class="axis-label ${yr.cls || ''}" transform="translate(${W - 8},${M.t + PH / 2}) rotate(90)" text-anchor="middle">${esc(yr.label)}</text>`);
+      out.push(`<text class="axis-label ${yr.cls || ''}" transform="translate(${M.l + PW + 11 + wr},${M.t + PH / 2}) rotate(90)" text-anchor="middle">${esc(yr.label)}</text>`);
     }
     out.push(`<rect class="frame" x="${M.l}" y="${M.t}" width="${PW}" height="${PH}"/>`);
     out.push(`<text class="axis-label" x="${M.l + PW / 2}" y="${H - 5}" text-anchor="middle">${esc(x.label)}</text>`);
-    out.push(`<text class="axis-label ${yl.cls || ''}" transform="translate(11,${M.t + PH / 2}) rotate(-90)" text-anchor="middle">${esc(yl.label)}</text>`);
+    out.push(`<text class="axis-label ${yl.cls || ''}" transform="translate(${M.l - 11 - wl},${M.t + PH / 2}) rotate(-90)" text-anchor="middle">${esc(yl.label)}</text>`);
     out.push(`<text class="panel-title" x="${M.l}" y="15"><tspan class="panel-num">${this.num}</tspan> ${esc(this.title)}</text>`);
     return out.join('');
   }
@@ -116,7 +123,7 @@ class Panel {
     if (hi <= lo) return;
     const top = sy(hi), bot = sy(lo);
     this.under.push(`<rect class="band ${cls}" x="${M.l}" y="${top.toFixed(1)}" width="${PW}" height="${(bot - top).toFixed(1)}"/>`);
-    if (label) this.labels.push(`<text class="band-label ${cls}" x="${M.l + PW - 4}" y="${(top + 10).toFixed(1)}" text-anchor="end">${esc(label)}</text>`);
+    if (label) this.bands.push({ top, bot, cls, label });
   }
   /** Vertical shaded range between x0 and x1. */
   vband(x0, x1, cls, label) {
@@ -139,9 +146,7 @@ class Panel {
     if (y < ax.min || y > ax.max) return;
     const py = sy(y);
     this.parts.push(`<line class="${cls}" x1="${M.l}" y1="${py}" x2="${M.l + PW}" y2="${py}"/>`);
-    const ly = py - M.t > 14 ? py - 3 : py + 11;
-    const lx = align === 'end' ? M.l + PW - 4 : M.l + 4;
-    if (label) this.parts.push(`<text class="ref-label" x="${lx}" y="${ly}" text-anchor="${align}">${esc(label)}</text>`);
+    if (label) this.refs.push({ py, label, align });
   }
   vline(x, cls, label, labelClass = 'ref-label', row = null) {
     if (x < this.x.min || x > this.x.max) return;
@@ -170,10 +175,29 @@ class Panel {
     }
     this.parts.push(out.join(''));
   }
+  /** Line labels sit above their line, or below it when the plot edge or a printed value is in the way. */
+  refLabels() {
+    const lastNote = this.notes.length ? M.t + 13 + 12 * (this.notes.length - 1) : null;
+    for (const r of this.refs) {
+      const clearOf = r.align === 'start' && lastNote != null ? lastNote + 10 : M.t + 11;
+      r.y = r.py - 3 >= clearOf ? r.py - 3 : Math.max(r.py + 10, clearOf);
+    }
+    return this.refs.map((r) => `<text class="ref-label" x="${r.align === 'end' ? M.l + PW - 4 : M.l + 4}" y="${r.y.toFixed(1)}" text-anchor="${r.align}">${esc(r.label)}</text>`).join('');
+  }
+  /** Range labels sit at the top right of their range, or at the next place clear of the line labels there. */
+  bandLabels() {
+    const taken = this.refs.filter((r) => r.align === 'end').map((r) => r.y);
+    return this.bands.map(({ top, bot, cls, label }) => {
+      const spots = [top + 10, bot - 3, bot + 9, top - 3].filter((y) => y > M.t + 8 && y < M.t + PH - 2);
+      const y = spots.find((v) => taken.every((t) => Math.abs(t - v) >= 9)) ?? top + 10;
+      taken.push(y);
+      return `<text class="band-label ${cls}" x="${M.l + PW - 4}" y="${y.toFixed(1)}" text-anchor="end">${esc(label)}</text>`;
+    }).join('');
+  }
   svg() {
     const notes = this.notes.map((t, i) => `<text class="slope-note" x="${M.l + 5}" y="${M.t + 13 + 12 * i}">${esc(t)}</text>`).join('');
     const clip = `<defs><clipPath id="clip-${this.num}"><rect x="${M.l}" y="${M.t}" width="${PW}" height="${PH}"/></clipPath></defs>`;
-    return `<svg class="panel" viewBox="0 0 ${W} ${H}" role="img" aria-label="Panel ${this.num}: ${esc(this.title)}">${clip}${this.under.join('')}${this.axes()}${this.parts.join('')}${this.labels.join('')}${notes}</svg>`;
+    return `<svg class="panel" viewBox="0 0 ${W} ${H}" role="img" aria-label="Panel ${this.num}: ${esc(this.title)}">${clip}${this.under.join('')}${this.axes()}${this.refLabels()}${this.parts.join('')}${this.bandLabels()}${this.labels.join('')}${notes}</svg>`;
   }
 }
 
@@ -459,7 +483,7 @@ function drawVslope(ctx, num, withWr = false) {
     p.vband(at.lln * k, (2 * at.mean - at.lln) * k, 'nr', 'normal AT');
   }
   p.parts.push(`<line class="pred" x1="${p.sx(0)}" y1="${p.syl(0)}" x2="${p.sx(ctx.vMax)}" y2="${p.syl(ctx.vMax)}"/>`);
-  p.hline(c.pred.peakHR, 'pred', 'pred peak HR', true, 'end');
+  p.hline(c.pred.peakHR, 'pred', 'pred peak HR', true); // left side, clear of the predicted-peak cross
   p.mark(c.pred.peakVO2 / 1000, c.pred.peakHR, 'pred-x', true);
   if (withWr) p.dots(ex.filter((x) => x.phase === PHASE.RAMP).map((x) => ({ x: x.vo2 / 1000, y: x.wr / 100 })), 'c-wr');
   p.dots(ex.map((x) => ({ x: x.vo2 / 1000, y: x.vco2 / 1000 })), 'c-b');
