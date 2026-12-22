@@ -4,6 +4,8 @@ import { buildCase, decodeDescriptor, encodeDescriptor, GENERATOR_VERSION } from
 import { PATTERN_IDS } from '../src/core/patterns.js';
 import { predictedPeakVO2, predictedPeakHR, anaerobicThresholdPctPred, veVco2Nadir, predictedSpirometry } from '../src/core/reference.js';
 import { simulate, PHASE } from '../src/core/model.js';
+import { respiratoryCompensation, summarize } from '../src/core/analysis.js';
+import { RCP_MAX_ERROR } from '../src/core/case.js';
 
 test('descriptor round trip and hidden pattern', () => {
   const d = { v: GENERATOR_VERSION, seed: 123456 };
@@ -101,8 +103,43 @@ test('respiratory compensation is never marked at or before the anaerobic thresh
       const m = buildCase({ v: GENERATOR_VERSION, seed, pattern }).summary;
       if (m.rcpTime == null) continue;
       marked++;
-      assert.ok(m.atTime != null && m.rcpTime > m.atTime + 60, `${pattern} ${seed}`);
+      assert.ok(m.atTime != null && m.rcpTime >= m.atTime + 60, `${pattern} ${seed}`);
     }
     if (pattern === 'normal') assert.ok(marked >= 90, `normal: marked in ${marked} of 100`);
   }
+});
+
+test('a marked respiratory compensation point is close to the model and found often enough', () => {
+  // share of cases with a marked point; COPD with dynamic hyperinflation ends before compensation
+  const least = { normal: 0.95, deconditioning: 0.8, heart_failure: 0.3, pah: 0.4, ild: 0.25, copd_dh: 0 };
+  const N = 100;
+  for (const pattern of PATTERN_IDS) {
+    let marked = 0, withheld = 0;
+    for (let seed = 1; seed <= N; seed++) {
+      const c = buildCase({ v: GENERATOR_VERSION, seed, pattern });
+      if (c.summary.rcpTime != null) {
+        marked++;
+        assert.ok(c.truth.tRCP != null && Math.abs(c.summary.rcpTime - c.truth.tRCP) <= RCP_MAX_ERROR, `${pattern} ${seed}`);
+        continue;
+      }
+      const { tRamp0, tEnd, rampWPerMin } = c.protocol;
+      const raw = summarize(c.breaths, { tRamp0, tEnd, mvv: c.spirometry.mvv, pred: c.pred, weightKg: c.demographics.weightKg, ramp: rampWPerMin });
+      if (raw.rcpTime != null) withheld++;
+    }
+    assert.ok(marked >= least[pattern] * N, `${pattern}: marked in ${marked} of ${N}`);
+    // the final check should rarely be needed: the rule itself has to be right
+    assert.ok(withheld <= 0.12 * N, `${pattern}: withheld in ${withheld} of ${N}`);
+    if (pattern === 'copd_dh') assert.equal(marked, 0);
+  }
+});
+
+test('respiratory compensation needs a break, not a steady drift', () => {
+  const wiggle = (i) => 0.15 * Math.sin(i * 2.4);
+  const bins = (slopeAfter) => Array.from({ length: 48 }, (_, i) => {
+    const t = 365 + 10 * i, after = Math.max(0, (t - 645) / 60);
+    return { t, veVco2: 40 + 0.8 * (t - 365) / 60 + slopeAfter * after + wiggle(i), petco2: 28 - 0.5 * (t - 365) / 60 - slopeAfter * after + wiggle(i + 7) };
+  });
+  assert.equal(respiratoryCompensation(bins(0), 445, 845), null);
+  const found = respiratoryCompensation(bins(1.5), 445, 845);
+  assert.ok(found && Math.abs(found.t - 645) <= 30, String(found?.t));
 });
