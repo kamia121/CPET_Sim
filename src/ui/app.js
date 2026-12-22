@@ -5,7 +5,7 @@
  */
 import { buildCase, decodeDescriptor, GENERATOR_VERSION } from '../core/case.js';
 import { PATTERNS, PATTERN_IDS } from '../core/patterns.js';
-import { renderPanels, PANEL_DEFS, LAYOUTS, AVERAGING, DEFAULT_AVERAGING } from './panels.js';
+import { renderPanels, PANEL_DEFS, LAYOUTS, AVERAGING, DEFAULT_AVERAGING, panelsForStep, localizePanels } from './panels.js';
 import { reportTable } from './report.js';
 import { summaryRows } from './summary.js';
 
@@ -96,16 +96,18 @@ function renderCustomLayout() {
 }
 
 function renderSteps(c) {
-  const out = [];
+  const out = [], layout = currentLayout();
   c.key.forEach((s, i) => {
     if (i > state.step) return;
     const answered = state.answers[i] !== undefined;
+    const slots = panelsForStep(s, layout);
+    const hint = s.panels.length === 9 ? 'panels all' : slots.length ? `panel${slots.length > 1 ? 's' : ''} ${slots.join(', ')}` : '';
     const correct = answered && state.answers[i] === s.answer;
     const opts = s.options.map((o) => `<label class="opt${answered && o.value === s.answer ? ' is-answer' : ''}${answered && o.value === state.answers[i] && !correct ? ' is-wrong' : ''}">
       <input type="radio" name="q${i}" value="${esc(o.value)}" ${answered ? 'disabled' : ''} ${state.answers[i] === o.value ? 'checked' : ''}> ${esc(o.label)}</label>`).join('');
-    out.push(`<fieldset class="step" data-step="${i}"><legend>${i + 1}. ${esc(s.question)} <span class="panels-hint">panels ${s.panels.length === 9 ? 'all' : s.panels.join(', ')}</span></legend>
+    out.push(`<fieldset class="step" data-step="${i}"><legend>${i + 1}. ${esc(s.question)} <span class="panels-hint">${hint}</span></legend>
       <div class="opts">${opts}</div>
-      ${answered ? `<p class="feedback ${correct ? 'ok' : 'bad'}">${correct ? 'Correct.' : `Key: ${esc(s.options.find((o) => o.value === s.answer).label)}.`} ${esc(s.because)}</p>`
+      ${answered ? `<p class="feedback ${correct ? 'ok' : 'bad'}">${correct ? 'Correct.' : `Key: ${esc(s.options.find((o) => o.value === s.answer).label)}.`} ${esc(localizePanels(s.because, layout))}</p>`
         : `<button type="button" class="submit" data-step="${i}">Submit</button>`}
     </fieldset>`);
   });
@@ -196,9 +198,15 @@ function init() {
   const changed = () => { savePrefs(); renderCustomLayout(); render(); };
   lay.addEventListener('change', () => {
     if (lay.value === 'custom' && prefs.layout !== 'custom' && LAYOUTS[prefs.layout]) prefs.custom = [...LAYOUTS[prefs.layout].panels];
-    prefs.layout = lay.value; changed();
+    prefs.layout = lay.value;
+    // a preset with its own averaging opens with it; leaving the preset brings the earlier choice back
+    const own = LAYOUTS[prefs.layout]?.avg;
+    if (own) { prefs.avgBefore ??= prefs.avg; prefs.avg = own; }
+    else if (prefs.avgBefore) { prefs.avg = prefs.avgBefore; prefs.avgBefore = null; }
+    $('#avg').value = prefs.avg;
+    changed();
   });
-  $('#avg').addEventListener('change', () => { prefs.avg = $('#avg').value; changed(); });
+  $('#avg').addEventListener('change', () => { prefs.avg = $('#avg').value; prefs.avgBefore = null; changed(); });
   $('#show-ranges').addEventListener('change', () => { prefs.ranges = $('#show-ranges').checked; changed(); });
   $('#show-slopes').addEventListener('change', () => { prefs.slopes = $('#show-slopes').checked; changed(); });
   $('#show-report').addEventListener('change', () => { prefs.report = $('#show-report').checked; changed(); });

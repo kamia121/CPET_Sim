@@ -223,6 +223,7 @@ button.link:hover:not(:disabled) {
 .panel .ref-label { font-size: 9.5px; fill: var(--fig-predicted); }
 .panel .reveal { stroke: var(--fig-second); stroke-width: 1.6; }
 .panel .reveal-label { font-size: 10px; font-weight: 600; fill: var(--fig-second); }
+.panel .f-line { stroke: var(--fig-predicted); stroke-width: 1; }
 .panel .wr-line { fill: none; stroke: var(--fig-second); stroke-width: 1.6; }
 .panel .c-a, .panel .dots.c-a circle { fill: var(--fig-measured); }
 .panel .c-b, .panel .dots.c-b circle { fill: var(--fig-lln); }

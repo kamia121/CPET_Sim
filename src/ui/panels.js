@@ -3,7 +3,7 @@
  *
  * Each graph is defined once in PANEL_DEFS and a layout places nine of them in slots 1 to 9:
  *
- *   W6e (Wasserman 6e, default)                     Older order (classic 9-panel printout)
+ *   W6e (Wasserman 6e, default)                     Older order (vs VO2 and WR)
  *   1 VO2, VCO2 and WR vs time                      1 VE vs VO2
  *   2 HR and O2 pulse vs time                       2 HR and O2 pulse vs VO2
  *   3 VCO2 and HR vs VO2 (V-slope)                  3 VO2 and VCO2 vs WR
@@ -14,6 +14,9 @@
  *   8 RER vs time                                   8 RER and estimated VD/VT vs VO2
  *   9 VT vs VE                                      9 PETO2, PETCO2 and SpO2 vs time
  *
+ * The older order also comes with time axes, and the W6e order with the extras a laboratory printout adds
+ * (WR on panels 3 and 5, breathing reserve on 8, breathing frequency lines on 9).
+ *
  * Optional overlays: shaded normal ranges built from src/core/reference.js (the same limits as the key)
  * and the slopes a laboratory prints (ΔVO2/ΔWR, VE vs VCO2 slope, V-slope segments after reveal).
  * WR is drawn on a scale one tenth of the VO2 scale (100 W per 1 L/min), so a ΔVO2/ΔWR of 10 mL/min/W
@@ -22,7 +25,7 @@
 import { PHASE } from '../core/model.js';
 import { LIMITS, anaerobicThresholdPctPred, veVco2Nadir, veVco2Slope } from '../core/reference.js';
 
-const W = 360, H = 250, M = { l: 46, r: 46, t: 26, b: 34 };
+const W = 360, H = 246, M = { l: 46, r: 46, t: 26, b: 30 };
 const PW = W - M.l - M.r, PH = H - M.t - M.b;
 
 function niceStep(span, n) {
@@ -36,6 +39,8 @@ function niceMax(v, n = 5) {
   return Math.ceil(v / st) * st;
 }
 const fmt = (v) => (Math.abs(v) >= 10 || v === 0 ? String(Math.round(v)) : String(Number(v.toFixed(2))));
+/** Width of a 10 px tick label: about 6 px a digit, 3 px a point or minus sign. */
+const tickWidth = (text) => [...text].reduce((a, ch) => a + (/\d/.test(ch) ? 6 : 3), 0);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -53,12 +58,15 @@ class Panel {
     this.under = []; // shaded ranges, drawn beneath the grid lines and dots
     this.parts = [];
     this.notes = [];
-    this.labels = []; // band labels, drawn above the dots
+    this.labels = []; // free labels, drawn above the dots
+    this.refs = []; // labels of horizontal lines, placed clear of the notes in svg()
+    this.bands = []; // labels of horizontal ranges, placed clear of the line labels in svg()
     this.dotR = 1.7;
   }
   axes() {
     const { x, yl, yr } = this;
     const out = [];
+    let wl = 0, wr = 0; // widest tick label on each side; the axis titles sit just outside it
     const xs = niceStep(x.max - x.min, 5), ys = niceStep(yl.max - yl.min, 5);
     for (let v = Math.ceil(x.min / xs) * xs; v <= x.max + 1e-9; v += xs) {
       const px = this.sx(v);
@@ -69,17 +77,19 @@ class Panel {
       const py = this.syl(v);
       out.push(`<line class="grid" x1="${M.l}" y1="${py}" x2="${M.l + PW}" y2="${py}"/>`);
       out.push(`<text class="tick ${yl.cls || ''}" x="${M.l - 5}" y="${py + 3.5}" text-anchor="end">${fmt(v)}</text>`);
+      wl = Math.max(wl, tickWidth(fmt(v)));
     }
     if (yr) {
       const rs = niceStep(yr.max - yr.min, 5);
       for (let v = Math.ceil(yr.min / rs) * rs; v <= (yr.tickMax ?? yr.max) + 1e-9; v += rs) {
         out.push(`<text class="tick ${yr.cls || ''}" x="${M.l + PW + 5}" y="${this.syr(v) + 3.5}">${fmt(v)}</text>`);
+        wr = Math.max(wr, tickWidth(fmt(v)));
       }
-      out.push(`<text class="axis-label ${yr.cls || ''}" transform="translate(${W - 8},${M.t + PH / 2}) rotate(90)" text-anchor="middle">${esc(yr.label)}</text>`);
+      out.push(`<text class="axis-label ${yr.cls || ''}" transform="translate(${M.l + PW + 11 + wr},${M.t + PH / 2}) rotate(90)" text-anchor="middle">${esc(yr.label)}</text>`);
     }
     out.push(`<rect class="frame" x="${M.l}" y="${M.t}" width="${PW}" height="${PH}"/>`);
     out.push(`<text class="axis-label" x="${M.l + PW / 2}" y="${H - 5}" text-anchor="middle">${esc(x.label)}</text>`);
-    out.push(`<text class="axis-label ${yl.cls || ''}" transform="translate(11,${M.t + PH / 2}) rotate(-90)" text-anchor="middle">${esc(yl.label)}</text>`);
+    out.push(`<text class="axis-label ${yl.cls || ''}" transform="translate(${M.l - 11 - wl},${M.t + PH / 2}) rotate(-90)" text-anchor="middle">${esc(yl.label)}</text>`);
     out.push(`<text class="panel-title" x="${M.l}" y="15"><tspan class="panel-num">${this.num}</tspan> ${esc(this.title)}</text>`);
     return out.join('');
   }
@@ -113,7 +123,7 @@ class Panel {
     if (hi <= lo) return;
     const top = sy(hi), bot = sy(lo);
     this.under.push(`<rect class="band ${cls}" x="${M.l}" y="${top.toFixed(1)}" width="${PW}" height="${(bot - top).toFixed(1)}"/>`);
-    if (label) this.labels.push(`<text class="band-label ${cls}" x="${M.l + PW - 4}" y="${(top + 10).toFixed(1)}" text-anchor="end">${esc(label)}</text>`);
+    if (label) this.bands.push({ top, bot, cls, label });
   }
   /** Vertical shaded range between x0 and x1. */
   vband(x0, x1, cls, label) {
@@ -136,9 +146,7 @@ class Panel {
     if (y < ax.min || y > ax.max) return;
     const py = sy(y);
     this.parts.push(`<line class="${cls}" x1="${M.l}" y1="${py}" x2="${M.l + PW}" y2="${py}"/>`);
-    const ly = py - M.t > 14 ? py - 3 : py + 11;
-    const lx = align === 'end' ? M.l + PW - 4 : M.l + 4;
-    if (label) this.parts.push(`<text class="ref-label" x="${lx}" y="${ly}" text-anchor="${align}">${esc(label)}</text>`);
+    if (label) this.refs.push({ py, label, align });
   }
   vline(x, cls, label, labelClass = 'ref-label', row = null) {
     if (x < this.x.min || x > this.x.max) return;
@@ -167,10 +175,29 @@ class Panel {
     }
     this.parts.push(out.join(''));
   }
+  /** Line labels sit above their line, or below it when the plot edge or a printed value is in the way. */
+  refLabels() {
+    const lastNote = this.notes.length ? M.t + 13 + 12 * (this.notes.length - 1) : null;
+    for (const r of this.refs) {
+      const clearOf = r.align === 'start' && lastNote != null ? lastNote + 10 : M.t + 11;
+      r.y = r.py - 3 >= clearOf ? r.py - 3 : Math.max(r.py + 10, clearOf);
+    }
+    return this.refs.map((r) => `<text class="ref-label" x="${r.align === 'end' ? M.l + PW - 4 : M.l + 4}" y="${r.y.toFixed(1)}" text-anchor="${r.align}">${esc(r.label)}</text>`).join('');
+  }
+  /** Range labels sit at the top right of their range, or at the next place clear of the line labels there. */
+  bandLabels() {
+    const taken = this.refs.filter((r) => r.align === 'end').map((r) => r.y);
+    return this.bands.map(({ top, bot, cls, label }) => {
+      const spots = [top + 10, bot - 3, bot + 9, top - 3].filter((y) => y > M.t + 8 && y < M.t + PH - 2);
+      const y = spots.find((v) => taken.every((t) => Math.abs(t - v) >= 9)) ?? top + 10;
+      taken.push(y);
+      return `<text class="band-label ${cls}" x="${M.l + PW - 4}" y="${y.toFixed(1)}" text-anchor="end">${esc(label)}</text>`;
+    }).join('');
+  }
   svg() {
     const notes = this.notes.map((t, i) => `<text class="slope-note" x="${M.l + 5}" y="${M.t + 13 + 12 * i}">${esc(t)}</text>`).join('');
     const clip = `<defs><clipPath id="clip-${this.num}"><rect x="${M.l}" y="${M.t}" width="${PW}" height="${PH}"/></clipPath></defs>`;
-    return `<svg class="panel" viewBox="0 0 ${W} ${H}" role="img" aria-label="Panel ${this.num}: ${esc(this.title)}">${clip}${this.under.join('')}${this.axes()}${this.parts.join('')}${this.labels.join('')}${notes}</svg>`;
+    return `<svg class="panel" viewBox="0 0 ${W} ${H}" role="img" aria-label="Panel ${this.num}: ${esc(this.title)}">${clip}${this.under.join('')}${this.axes()}${this.refLabels()}${this.parts.join('')}${this.bandLabels()}${this.labels.join('')}${notes}</svg>`;
   }
 }
 
@@ -247,30 +274,57 @@ export function estimatedVdVt(p) {
 }
 
 /**
- * Graph definitions. Each takes the shared context and the slot number it is drawn in.
- * The key's step hints (key.js) refer to the W6e slot numbers.
+ * Graph definitions. Each draws from the shared context and the slot number it is placed in. `w6e` is the
+ * Wasserman 6e slot whose content the graph carries: the key names panels by those numbers, and
+ * panelsForStep and localizePanels translate them to the order on screen. `steps` lists key steps the
+ * graph also answers.
  */
 export const PANEL_DEFS = Object.freeze({
-  vo2_time: { label: 'VO2, VCO2 and WR vs time', draw: drawVo2Time },
-  hr_o2p_time: { label: 'HR and O2 pulse vs time', draw: drawHrO2pTime },
-  vslope_hr: { label: 'V-slope and HR vs VO2', draw: drawVslope },
-  veq_time: { label: 'VE/VO2 and VE/VCO2 vs time', draw: drawVeqTime },
-  ve_time: { label: 'VE vs time', draw: drawVeTime },
-  ve_vco2: { label: 'VE vs VCO2', draw: drawVeVco2 },
-  pet_time: { label: 'PETO2, PETCO2 and SpO2 vs time', draw: drawPetTime },
-  rer_time: { label: 'RER vs time', draw: drawRerTime },
-  vt_ve: { label: 'VT vs VE', draw: drawVtVe },
-  ve_vo2: { label: 'VE vs VO2', draw: drawVeVo2 },
-  hr_o2p_vo2: { label: 'HR and O2 pulse vs VO2', draw: drawHrO2pVo2 },
-  vo2_wr: { label: 'VO2 and VCO2 vs WR', draw: drawVo2Wr },
-  rer_vdvt_vo2: { label: 'RER and estimated VD/VT vs VO2', draw: drawRerVdvt },
-  spo2_time: { label: 'SpO2 vs time', draw: drawSpo2Time },
+  vo2_time: { label: 'VO2, VCO2 and WR vs time', w6e: 1, draw: drawVo2Time },
+  hr_o2p_time: { label: 'HR and O2 pulse vs time', w6e: 2, draw: drawHrO2pTime },
+  vslope_hr: { label: 'V-slope and HR vs VO2', w6e: 3, draw: drawVslope },
+  veq_time: { label: 'VE/VO2 and VE/VCO2 vs time', w6e: 4, draw: drawVeqTime },
+  ve_time: { label: 'VE vs time', w6e: 5, draw: drawVeTime },
+  ve_vco2: { label: 'VE vs VCO2', w6e: 6, draw: drawVeVco2 },
+  pet_time: { label: 'PETO2, PETCO2 and SpO2 vs time', w6e: 7, draw: drawPetTime },
+  rer_time: { label: 'RER vs time', w6e: 8, draw: drawRerTime },
+  vt_ve: { label: 'VT vs VE', w6e: 9, draw: drawVtVe },
+  ve_vo2: { label: 'VE vs VO2', w6e: 5, draw: drawVeVo2 },
+  hr_o2p_vo2: { label: 'HR and O2 pulse vs VO2', w6e: 2, draw: drawHrO2pVo2 },
+  vo2_wr: { label: 'VO2 and VCO2 vs WR', w6e: 1, draw: drawVo2Wr },
+  rer_vdvt_vo2: { label: 'RER and estimated VD/VT vs VO2', w6e: 8, draw: drawRerVdvt },
+  spo2_time: { label: 'SpO2 vs time', steps: ['spo2'], draw: drawSpo2Time },
+  vslope_hr_wr: { label: 'V-slope, HR and WR vs VO2', w6e: 3, draw: (ctx, num) => drawVslope(ctx, num, true) },
+  ve_wr_time: { label: 'VE and WR vs time', w6e: 5, draw: (ctx, num) => drawVeTime(ctx, num, true) },
+  rer_br_time: { label: 'RER and breathing reserve vs time', w6e: 8, steps: ['br'], draw: drawRerBr },
+  vt_ve_f: { label: 'VT vs VE with breathing frequency lines', w6e: 9, draw: (ctx, num) => drawVtVe(ctx, num, true) },
 });
 
+/** Preset orders. `avg` is the averaging a preset opens with; without it the choice on screen stays. */
 export const LAYOUTS = Object.freeze({
   w6e: { label: 'Wasserman 6e', panels: ['vo2_time', 'hr_o2p_time', 'vslope_hr', 'veq_time', 've_time', 've_vco2', 'pet_time', 'rer_time', 'vt_ve'] },
-  classic: { label: 'Older 9-panel order', panels: ['ve_vo2', 'hr_o2p_vo2', 'vo2_wr', 've_vco2', 'vslope_hr', 'veq_time', 'vt_ve', 'rer_vdvt_vo2', 'pet_time'] },
+  w6e_lab: { label: 'Wasserman 6e, laboratory printout', avg: 'roll8', panels: ['vo2_time', 'hr_o2p_time', 'vslope_hr_wr', 'veq_time', 've_wr_time', 've_vco2', 'pet_time', 'rer_br_time', 'vt_ve_f'] },
+  classic_time: { label: 'Older order, vs time', panels: ['ve_wr_time', 'hr_o2p_time', 'vo2_time', 've_vco2', 'vslope_hr', 'veq_time', 'vt_ve_f', 'rer_br_time', 'pet_time'] },
+  classic: { label: 'Older order, vs VO2 and WR', panels: ['ve_vo2', 'hr_o2p_vo2', 'vo2_wr', 've_vco2', 'vslope_hr', 'veq_time', 'vt_ve', 'rer_vdvt_vo2', 'pet_time'] },
 });
+
+const slotsWhere = (layout, test) => layout.flatMap((id, i) => (test(PANEL_DEFS[id]) ? [i + 1] : []));
+
+/** Slots of `layout` that answer a key step; empty when the order shows none of its graphs. */
+export function panelsForStep(step, layout) {
+  return slotsWhere(layout, (d) => step.panels.includes(d.w6e) || (d.steps || []).includes(step.id));
+}
+
+/** Rewrite "(panel 7)" and "(panels 4 and 6)" in key text for the order on screen; drop them when no graph fits. */
+export function localizePanels(text, layout) {
+  return text.replace(/ \(panels? (\d(?:(?:, | and )\d)*)\)/g, (_, list) => {
+    const wanted = list.match(/\d/g).map(Number);
+    const slots = slotsWhere(layout, (d) => wanted.includes(d.w6e));
+    if (!slots.length) return '';
+    const names = slots.length === 1 ? slots[0] : `${slots.slice(0, -1).join(', ')} and ${slots.at(-1)}`;
+    return ` (panel${slots.length > 1 ? 's' : ''} ${names})`;
+  });
+}
 
 /**
  * @param {object} c case from buildCase
@@ -418,10 +472,10 @@ function drawHrO2pVo2(ctx, num) {
   return p;
 }
 
-function drawVslope(ctx, num) {
+function drawVslope(ctx, num, withWr = false) {
   const { c, ex, m } = ctx;
-  const p = make(ctx, num, 'V-slope and HR vs VO2', { min: 0, max: ctx.vMax, label: 'VO2 (L/min)' },
-    { min: 0, max: ctx.vMax, label: 'VCO2 (L/min)', cls: 'c-b' }, { min: 40, max: ctx.hrMax, label: 'HR (beats/min)', cls: 'c-a' });
+  const p = make(ctx, num, withWr ? 'V-slope, HR, WR vs VO2' : 'V-slope and HR vs VO2', { min: 0, max: ctx.vMax, label: 'VO2 (L/min)' },
+    { min: 0, max: ctx.vMax, label: withWr ? 'VCO2 (L/min), WR (W/100)' : 'VCO2 (L/min)', cls: 'c-b' }, { min: 40, max: ctx.hrMax, label: 'HR (beats/min)', cls: 'c-a' });
   if (ctx.ranges) {
     // normal anaerobic threshold: from its lower limit for age to the same distance above the mean (W6e-T7.6)
     const at = anaerobicThresholdPctPred(c.demographics);
@@ -429,8 +483,9 @@ function drawVslope(ctx, num) {
     p.vband(at.lln * k, (2 * at.mean - at.lln) * k, 'nr', 'normal AT');
   }
   p.parts.push(`<line class="pred" x1="${p.sx(0)}" y1="${p.syl(0)}" x2="${p.sx(ctx.vMax)}" y2="${p.syl(ctx.vMax)}"/>`);
-  p.hline(c.pred.peakHR, 'pred', 'pred peak HR', true, 'end');
+  p.hline(c.pred.peakHR, 'pred', 'pred peak HR', true); // left side, clear of the predicted-peak cross
   p.mark(c.pred.peakVO2 / 1000, c.pred.peakHR, 'pred-x', true);
+  if (withWr) p.dots(ex.filter((x) => x.phase === PHASE.RAMP).map((x) => ({ x: x.vo2 / 1000, y: x.wr / 100 })), 'c-wr');
   p.dots(ex.map((x) => ({ x: x.vo2 / 1000, y: x.vco2 / 1000 })), 'c-b');
   p.dots(ex.map((x) => ({ x: x.vo2 / 1000, y: x.hr })), 'c-a', true);
   if (ctx.reveal && m.atVO2 != null) {
@@ -442,7 +497,7 @@ function drawVslope(ctx, num) {
       p.note(`S1 ${m.vSlopeS1.toFixed(2)}, S2 ${m.vSlopeS2.toFixed(2)}`);
     }
   }
-  p.legend([['VCO2', 'c-b'], ['HR', 'c-a']]);
+  p.legend([['VCO2', 'c-b'], ['HR', 'c-a'], ...(withWr ? [['WR', 'c-wr']] : [])]);
   return p;
 }
 
@@ -468,12 +523,17 @@ function lowBrFloor(sp) {
   return Math.min(sp.mvv * (1 - LIMITS.breathingReserveLowPct.value / 100), sp.mvv - LIMITS.breathingReserveLowL.value);
 }
 
-function drawVeTime(ctx, num) {
-  const { b, sp } = ctx;
-  const p = make(ctx, num, 'VE', ctx.tx, { min: 0, max: ctx.veMax, label: 'VE (L/min)' });
+function drawVeTime(ctx, num, withWr = false) {
+  const { b, sp, pr, m } = ctx;
+  const p = make(ctx, num, withWr ? 'VE and WR' : 'VE', ctx.tx, { min: 0, max: ctx.veMax, label: 'VE (L/min)' },
+    withWr ? { min: 0, max: niceMax(Math.max(m.peakWR, 10) * 1.1), label: 'WR (W)', cls: 'c-wr' } : undefined);
   if (ctx.ranges) p.band(lowBrFloor(sp), sp.mvv, 'warn', 'low breathing reserve');
   phaseLines(ctx, p);
   p.hline(sp.mvv, 'pred', 'MVV');
+  if (withWr) {
+    p.polyline([{ x: pr.tRamp0 / 60, y: 0 }, { x: pr.tEnd / 60, y: m.peakWR }, { x: pr.tEnd / 60, y: 0 }], 'wr-line', true);
+    p.legend([['VE', 'c-a'], ['WR', 'c-wr']]);
+  }
   p.dots(b.map((x) => ({ x: tmin(x.t), y: x.ve, rec: ctx.rec(x) })), 'c-a');
   timeMarks(ctx, p);
   return p;
@@ -549,6 +609,21 @@ function drawRerTime(ctx, num) {
   return p;
 }
 
+/** RER with breathing reserve (MVV - VE), as laboratory printouts pair them. */
+function drawRerBr(ctx, num) {
+  const { b, sp } = ctx;
+  const p = make(ctx, num, 'RER and breathing reserve', ctx.tx, { min: 0.6, max: 1.6, label: 'RER', cls: 'c-a' },
+    { min: -10, max: niceMax(sp.mvv), label: 'Breathing reserve (L/min)', cls: 'c-b' });
+  if (ctx.ranges) p.band(-10, sp.mvv - lowBrFloor(sp), 'warn', 'low breathing reserve', true);
+  phaseLines(ctx, p);
+  p.hline(1, 'pred');
+  if (ctx.ranges) p.hline(LIMITS.peakRerAdequate.value, 'lln', `peak RER ${LIMITS.peakRerAdequate.value.toFixed(2)}`, false, 'start');
+  p.dots(b.map((x) => ({ x: tmin(x.t), y: sp.mvv - x.ve, rec: ctx.rec(x) })), 'c-b', true);
+  p.dots(b.map((x) => ({ x: tmin(x.t), y: x.r, rec: ctx.rec(x) })), 'c-a');
+  p.legend([['RER', 'c-a'], ['BR', 'c-b']]);
+  return p;
+}
+
 function drawRerVdvt(ctx, num) {
   const { b } = ctx;
   const ex = b.filter((x) => x.phase !== PHASE.RECOVERY);
@@ -562,7 +637,10 @@ function drawRerVdvt(ctx, num) {
   return p;
 }
 
-function drawVtVe(ctx, num) {
+/** Breathing frequencies drawn as lines on VT vs VE: slow deep breathing lies near the first, rapid shallow near the second. */
+const F_LINES = [{ f: 20, labelAt: 0.72 }, { f: 50, labelAt: 0.35 }]; // labels clear of the VC, IC and VT labels
+
+function drawVtVe(ctx, num, withF = false) {
   const { ex, sp, raw, pr } = ctx;
   const vtMax = niceMax(sp.fvc * 1.1, 5);
   const p = make(ctx, num, 'VT vs VE', { min: 0, max: ctx.veMax, label: 'VE (L/min)' }, { min: 0, max: vtMax, label: 'VT (L)' });
@@ -570,6 +648,11 @@ function drawVtVe(ctx, num) {
   p.hline(sp.fvc, 'pred', 'VC', false, 'end');
   p.hline(sp.ic, 'pred', 'IC (rest)', false, 'end');
   p.vline(sp.mvv, 'pred', 'MVV', 'ref-label', 0);
+  for (const { f, labelAt } of withF ? F_LINES : []) {
+    const ve = Math.min(ctx.veMax, vtMax * f); // VT = VE / f, up to the edge of the plot
+    p.segment(0, 0, ve, ve / f, 'f-line');
+    p.labels.push(`<text class="ref-label" x="${(p.sx(ve * labelAt) + 4).toFixed(1)}" y="${(p.syl(ve * labelAt / f) + 10).toFixed(1)}">${f}/min</text>`);
+  }
   p.dots(ex.map((x) => ({ x: x.ve, y: x.vt })), 'c-a');
   // serial IC maneuvers (rest, then every 2 min of exercise): a falling IC shows dynamic hyperinflation
   const icTimes = [150];
