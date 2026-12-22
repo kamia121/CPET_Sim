@@ -93,3 +93,16 @@ test('key steps are deterministic functions of the summary', () => {
   assert.equal(last.answer, 'pah');
   for (const s of c.key) assert.ok(s.options.some((o) => o.value === s.answer), s.id);
 });
+
+test('respiratory compensation is never marked at or before the anaerobic threshold', () => {
+  for (const pattern of PATTERN_IDS) {
+    let marked = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const m = buildCase({ v: GENERATOR_VERSION, seed, pattern }).summary;
+      if (m.rcpTime == null) continue;
+      marked++;
+      assert.ok(m.atTime != null && m.rcpTime > m.atTime + 60, `${pattern} ${seed}`);
+    }
+    if (pattern === 'normal') assert.ok(marked >= 90, `normal: marked in ${marked} of 100`);
+  }
+});

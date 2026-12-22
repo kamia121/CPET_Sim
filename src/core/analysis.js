@@ -116,21 +116,24 @@ export function summarize(breaths, ctx) {
   const vsBins = (until) => binBreaths(breaths, 20).filter((b) => (b.phase === PHASE.RAMP
     || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60)) && (!until || b.t < until.t));
   let vs = vSlope(vsBins(rcp));
-  // a VE/VCO2 that climbs steadily from early exercise (rising dead space, as in pulmonary vascular
-  // disease) is not respiratory compensation: if no break is found before it, search the whole ramp and
-  // keep the candidate only if it lies after the anaerobic threshold
-  if (rcp && !vs) {
-    vs = vSlope(vsBins(null));
-    if (vs) {
-      const tAtCand = ramp.find((b) => b.vo2 >= vs.vo2)?.t ?? Infinity;
-      if (rcp.t <= tAtCand) rcp = null;
-    }
+  // Respiratory compensation answers the acidosis that starts at the anaerobic threshold, after a period of
+  // isocapnic buffering. A VE/VCO2 that is already rising before the anaerobic threshold (dead space that
+  // grows with work, as in pulmonary vascular disease) or with no buffering period after it is not
+  // compensation: drop that point and refit the V-slope on the whole ramp it had cut short.
+  const nearestBin = (vo2) => ramp.reduce((best, b) => (Math.abs(b.vo2 - vo2) < Math.abs(best.vo2 - vo2) ? b : best), ramp[0]);
+  const isCompensation = (at) => {
+    const tAT = nearestBin(at.vo2).t;
+    return ex[nadirIdx].t >= tAT - 60 && rcp.t > tAT + 60;
+  };
+  if (rcp && !(vs && isCompensation(vs))) {
+    const refit = vSlope(vsBins(null));
+    if (vs || !refit || !isCompensation(refit)) rcp = null;
+    vs = refit;
   }
   const slopeRegion = ex.filter((b) => !rcp || b.t < rcp.t);
   const veFit = linreg(slopeRegion.map((b) => b.vco2 / 1000), slopeRegion.map((b) => b.ve));
   const veVco2Slope = veFit.slope;
-  let atBin = null;
-  if (vs) atBin = ramp.reduce((best, b) => (Math.abs(b.vo2 - vs.vo2) < Math.abs(best.vo2 - vs.vo2) ? b : best), ramp[0]);
+  const atBin = vs ? nearestBin(vs.vo2) : null;
 
   const restB = breaths.filter((b) => b.phase === PHASE.REST);
   const spo2Rest = Math.round(sum(restB, 'spo2') / restB.length);
