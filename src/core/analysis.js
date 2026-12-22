@@ -117,8 +117,8 @@ export function summarize(breaths, ctx) {
     || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60)) && (!until || b.t < until.t));
   let vs = vSlope(vsBins(rcp));
   // Respiratory compensation answers the acidosis that starts at the anaerobic threshold, after a period of
-  // isocapnic buffering. A VE/VCO2 that is already rising before the anaerobic threshold (dead space that
-  // grows with work, as in pulmonary vascular disease) or with no buffering period after it is not
+  // isocapnic buffering. A VE/VCO2 that is already rising before the anaerobic threshold (VD/VT that
+  // rises or PaCO2 that falls with work, as in pulmonary vascular disease) or with no buffering period after it is not
   // compensation: drop that point and refit the V-slope on the whole ramp it had cut short.
   const nearestBin = (vo2) => ramp.reduce((best, b) => (Math.abs(b.vo2 - vo2) < Math.abs(best.vo2 - vo2) ? b : best), ramp[0]);
   const isCompensation = (at) => {
