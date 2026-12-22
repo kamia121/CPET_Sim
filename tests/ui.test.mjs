@@ -23,6 +23,18 @@ test('nine panels render with numeric coordinates only', () => {
   }
 });
 
+test('the panels named by the SpO2 step draw a SpO2 dot for every breath', () => {
+  for (const pattern of PATTERN_IDS) {
+    const c = buildCase({ v: 1, seed: 5, pattern });
+    const svgs = renderPanels(c);
+    for (const n of c.key.find((s) => s.id === 'spo2').panels) {
+      assert.match(svgs[n - 1], /SpO2 \(%\)/);
+      const dots = svgs[n - 1].match(/<g class="dots c-wr">(.*?)<\/g>/)[1].match(/<circle /g) || [];
+      assert.equal(dots.length, c.breaths.length, `${pattern} panel ${n}`);
+    }
+  }
+});
+
 test('every layout, averaging mode and overlay renders without invalid numbers', () => {
   const c = buildCase({ v: 1, seed: 7, pattern: 'pah' });
   const all = Object.keys(PANEL_DEFS);
