@@ -15,7 +15,7 @@ import { sampleBreaths } from './breaths.js';
 import { summarize } from './analysis.js';
 import { buildKey } from './key.js';
 
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 /** @typedef {{ v: number, seed: number, pattern?: string }} Descriptor */
 
@@ -58,8 +58,12 @@ export function buildCase(desc) {
 
   // physiology
   const ph = createStream(seed, 'physiology');
-  const fev1 = spiroPred.fev1 * draw(ph, P.fev1Pct) / 100;
-  const fvc = Math.max(fev1 / 0.92, spiroPred.fvc * draw(ph, P.fvcPct) / 100);
+  // FEV1 and FVC are drawn separately, except in a restrictive pattern, where FEV1 follows FVC so that
+  // FEV1/FVC stays normal or high
+  const fev1Draw = P.fev1Pct ? draw(ph, P.fev1Pct) : null;
+  const fvcDraw = draw(ph, P.fvcPct);
+  const fev1 = spiroPred.fev1 * (fev1Draw ?? fvcDraw * draw(ph, P.fev1RelFvc)) / 100;
+  const fvc = Math.max(fev1 / 0.92, spiroPred.fvc * fvcDraw / 100);
   const icFrac = draw(ph, P.icFracVC);
   const mvv = indirectMVV(fev1);
   const vo2Rest = 3.5 * weightKg * ph.range(0.92, 1.1); // 3.5 mL/kg/min

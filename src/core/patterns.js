@@ -24,6 +24,8 @@
  *   vdAlvRise     rise in vdAlv from rest to the VO2 capacity (pulmonary vascular disease), fraction of VT
  *   fev1Pct       FEV1, % predicted (sets MVV = FEV1 x 40)
  *   fvcPct        FVC, % predicted
+ *   fev1RelFvc    set only when fev1Pct is null: FEV1 % predicted divided by FVC % predicted, so that a
+ *                 restrictive pattern keeps a normal or high FEV1/FVC in every case
  *   icFracVC      resting IC as a fraction of FVC
  *   vtMaxFracVC   VT plateau as a fraction of FVC
  *   dhPer10       dynamic hyperinflation: fall in IC (L) per 10 L/min rise in VE
@@ -84,6 +86,19 @@ export const PATTERNS = Object.freeze({
     vdAlv: [0.15, 0.22], fev1Pct: [26, 40], fvcPct: [68, 85], icFracVC: [0.5, 0.58], vtMaxFracVC: [0.42, 0.5],
     dhPer10: [0.12, 0.2], veCapPctMVV: [92, 100], spo2Rest: [93, 96], spo2Drop: [1, 4],
     stop: 'dyspnea', indication: 'exertional dyspnea out of proportion to spirometry', meds: 'inhaled bronchodilators',
+  },
+  // W6e-T4.1, W6e-C4-ILD, MANALI-2010, MOLGAT-SEON-2020
+  ild: {
+    label: 'Interstitial lung disease',
+    age: [50, 75], femaleP: 0.35,
+    ...common,
+    bmi: [22, 30], capPct: [48, 68], atPct: null, atRelLln: [-13, -1], slopeBelow: [8.8, 9.8], slopeAbove: [6.5, 8.5], tauO2: [50, 70],
+    hrRest: [76, 92], hrPeakPct: [82, 95], o2pPlateau: [0.6, 0.85],
+    paco2Rest: [36, 40], paco2Ex: [36, 40], rcpFrac: [0.6, 0.8], rcpDrop: [1, 3],
+    vdAlv: [0.15, 0.24], vdAlvRise: [0.02, 0.07], fev1Pct: null, fev1RelFvc: [1.02, 1.14], fvcPct: [42, 60],
+    icFracVC: [0.56, 0.64], vtMaxFracVC: [0.48, 0.56],
+    veCapPctMVV: [88, 100], spo2Rest: [93, 97], spo2Drop: [2, 13],
+    stop: 'dyspnea', indication: 'progressive exertional dyspnea and dry cough', meds: 'none',
   },
   deconditioning: {
     label: 'Deconditioning',
