@@ -10,7 +10,7 @@ Normal response, heart failure with reduced ejection fraction, pulmonary arteria
 
 ## Display options
 
-The nine panels can be drawn in the Wasserman 6e order (default), in the older nine-panel order that many laboratory printouts still use, or in a custom order chosen panel by panel and kept in the browser. Points are 10-s averages by default, as on most laboratory printouts, and can be switched to every breath, an 8-breath rolling average, or 20- or 30-s averages. Shaded normal ranges and the measured slopes (ΔVO2/ΔWR, VE vs VCO2 slope, V-slope segments after reveal) can be switched on and off, and a laboratory-style report gives rest, anaerobic threshold and peak values with predicted values and GLI Global 2022 spirometry.
+The nine panels can be drawn in the Wasserman 6e order (default), in the same order with the extras of a laboratory printout (WR on more panels, breathing reserve, breathing frequency lines), in the older nine-panel order (against time, or against VO2 and WR), or in a custom order chosen panel by panel and kept in the browser. Points are 10-s averages by default, as on most laboratory printouts, and can be switched to every breath, an 8-breath rolling average, or 20- or 30-s averages. Shaded normal ranges and the measured slopes (ΔVO2/ΔWR, VE vs VCO2 slope, V-slope segments after reveal) can be switched on and off, and a laboratory-style report gives rest, anaerobic threshold and peak values with predicted values and GLI Global 2022 spirometry.
 
 ## Run locally
 

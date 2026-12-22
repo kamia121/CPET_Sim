@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildCase } from '../src/core/case.js';
 import { PATTERN_IDS } from '../src/core/patterns.js';
-import { renderPanels, LAYOUTS, PANEL_DEFS, AVERAGING, DEFAULT_AVERAGING, averageBreaths } from '../src/ui/panels.js';
+import { renderPanels, LAYOUTS, PANEL_DEFS, AVERAGING, DEFAULT_AVERAGING, averageBreaths, panelsForStep, localizePanels } from '../src/ui/panels.js';
 import { reportTable } from '../src/ui/report.js';
 import { summaryRows } from '../src/ui/summary.js';
 
@@ -70,6 +70,24 @@ test('a time average at the end of the ramp is not a stray breath or two', () =>
 
 test('the default averaging is one of the choices on screen', () => {
   assert.ok(AVERAGING.some((a) => a.id === DEFAULT_AVERAGING));
+});
+
+test('panel numbers in the key follow the order on screen', () => {
+  const c = buildCase({ v: 1, seed: 5, pattern: 'ild' });
+  const step = (id) => c.key.find((s) => s.id === id);
+  const { w6e, w6e_lab: lab, classic_time: older } = LAYOUTS;
+  for (const s of c.key) {
+    assert.deepEqual(panelsForStep(s, w6e.panels), s.panels);
+    assert.equal(localizePanels(s.because, w6e.panels), s.because);
+    for (const l of Object.values(LAYOUTS)) assert.ok(panelsForStep(s, l.panels).length > 0, `${l.label} ${s.id}`);
+  }
+  assert.deepEqual(panelsForStep(step('spo2'), older.panels), [9]);
+  assert.deepEqual(panelsForStep(step('br'), older.panels), [1, 7, 8]);
+  assert.deepEqual(panelsForStep(step('br'), lab.panels), [5, 8, 9]);
+  assert.equal(localizePanels('high (panels 4 and 6), falls (panel 7).', older.panels), 'high (panels 4 and 6), falls (panel 9).');
+  assert.equal(localizePanels('early (panels 1, 2 and 3).', older.panels), 'early (panels 2, 3 and 5).');
+  assert.equal(localizePanels('falls (panel 7).', ['ve_time']), 'falls.');
+  for (const l of Object.values(LAYOUTS)) assert.ok(!l.avg || AVERAGING.some((a) => a.id === l.avg));
 });
 
 test('laboratory report hides the anaerobic threshold column until asked', () => {
