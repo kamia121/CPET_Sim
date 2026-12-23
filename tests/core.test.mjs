@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCase, decodeDescriptor, encodeDescriptor, GENERATOR_VERSION } from '../src/core/case.js';
 import { PATTERN_IDS } from '../src/core/patterns.js';
-import { predictedPeakVO2, predictedPeakHR, anaerobicThresholdPctPred, veVco2Nadir, predictedSpirometry } from '../src/core/reference.js';
+import { predictedPeakVO2, predictedPeakHR, anaerobicThresholdPctPred, veVco2Nadir, predictedSpirometry, LIMITS } from '../src/core/reference.js';
 import { simulate, PHASE } from '../src/core/model.js';
-import { respiratoryCompensation, summarize } from '../src/core/analysis.js';
-import { RCP_MAX_ERROR } from '../src/core/case.js';
+import { binBreaths, respiratoryCompensation, summarize, vSlope } from '../src/core/analysis.js';
+import { sampleBreaths } from '../src/core/breaths.js';
+import { createStream } from '../src/core/prng.js';
+import { isCorrect } from '../src/core/key.js';
+import { AT_MAX_ERROR, RCP_MAX_ERROR } from '../src/core/case.js';
 
 test('descriptor round trip and hidden pattern', () => {
   const d = { v: GENERATOR_VERSION, seed: 123456 };
@@ -142,4 +145,54 @@ test('respiratory compensation needs a break, not a steady drift', () => {
   assert.equal(respiratoryCompensation(bins(0), 445, 845), null);
   const found = respiratoryCompensation(bins(1.5), 445, 845);
   assert.ok(found && Math.abs(found.t - 645) <= 30, String(found?.t));
+});
+
+test('the marked anaerobic threshold is close to the model in every pattern', () => {
+  // COPD with dynamic hyperinflation often ends within minutes of the anaerobic threshold
+  const least = { normal: 0.98, deconditioning: 0.97, heart_failure: 0.97, pah: 0.97, ild: 0.95, copd_dh: 0.55 };
+  const N = 60;
+  for (const pattern of PATTERN_IDS) {
+    const errors = [];
+    let redrawn = 0;
+    for (let seed = 1; seed <= N; seed++) {
+      const c = buildCase({ v: GENERATOR_VERSION, seed, pattern });
+      const run = simulate(c.truth.params, c.protocol.rampWPerMin);
+      const first = sampleBreaths(run, createStream(seed, 'breath-noise'));
+      if (first[0].vo2 !== c.breaths[0].vo2) redrawn++;
+      if (c.summary.atTime == null) continue;
+      errors.push(c.summary.atTime - c.truth.tAT);
+      assert.ok(Math.abs(errors.at(-1)) <= AT_MAX_ERROR, `${pattern} ${seed}: ${errors.at(-1)} s`);
+    }
+    assert.ok(errors.length >= least[pattern] * N, `${pattern}: marked in ${errors.length} of ${N}`);
+    assert.ok(redrawn <= 0.05 * N, `${pattern}: breaths drawn again in ${redrawn} of ${N}`);
+    const mean = errors.reduce((a, b) => a + b, 0) / errors.length;
+    assert.ok(Math.abs(mean) < 15, `${pattern}: mean error ${mean} s`);
+  }
+});
+
+test('a test without buffering CO2 has no anaerobic threshold', () => {
+  for (const pattern of PATTERN_IDS) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const c = buildCase({ v: GENERATOR_VERSION, seed, pattern });
+      const run = simulate({ ...c.truth.params, kx: 0 }, c.protocol.rampWPerMin);
+      const ramp = binBreaths(sampleBreaths(run, createStream(seed, 'breath-noise'))).filter((b) => b.phase === PHASE.RAMP);
+      assert.equal(vSlope(ramp, run.tRamp0, run.tEnd), null, `${pattern} ${seed}`);
+    }
+  }
+});
+
+test('a borderline anaerobic threshold accepts low and normal, a clear one does not', () => {
+  let borderline = 0, clear = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const c = buildCase({ v: GENERATOR_VERSION, seed, pattern: 'deconditioning' });
+    const step = c.key.find((s) => s.id === 'at');
+    if (c.summary.atVO2 == null) continue;
+    const near = Math.abs(c.summary.atPctPred - anaerobicThresholdPctPred(c.demographics).lln) <= LIMITS.atBorderlinePct.value;
+    near ? borderline++ : clear++;
+    const other = step.answer === 'low' ? 'normal' : 'low';
+    assert.ok(isCorrect(step, step.answer));
+    assert.equal(isCorrect(step, other), near, `seed ${seed}`);
+    assert.ok(!isCorrect(step, 'nd'));
+  }
+  assert.ok(borderline > 0 && clear > 0);
 });

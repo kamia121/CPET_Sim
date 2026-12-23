@@ -12,12 +12,16 @@ import { PATTERNS, PATTERN_IDS } from './patterns.js';
  * @property {string} question
  * @property {{value:string,label:string}[]} options
  * @property {string} answer   option value
+ * @property {string[]} [accept] every accepted option when the finding is too close to its limit to call
  * @property {string} because  short reason built from the case's numbers
  * @property {number[]} panels which of the nine panels show it
  */
 
 const f0 = (x) => Math.round(x).toString();
 const f1 = (x) => x.toFixed(1);
+
+/** Whether an answer matches the key, counting both sides of a borderline finding. */
+export const isCorrect = (step, value) => (step.accept ?? [step.answer]).includes(value);
 
 /** @returns {Step[]} */
 export function buildKey(c) {
@@ -34,19 +38,23 @@ export function buildKey(c) {
   });
 
   const atRef = anaerobicThresholdPctPred(d);
-  let atAns, atWhy;
+  let atAns, atWhy, atAccept;
   if (m.atVO2 == null) {
     atAns = 'nd';
     atWhy = 'The VCO2 vs VO2 relation (panel 3) shows no clear change in slope before the test ended, so the anaerobic threshold cannot be determined.';
   } else {
     atAns = m.atPctPred < atRef.lln ? 'low' : 'normal';
     atWhy = `V-slope break at VO2 ${f0(m.atVO2)} mL/min, ${f0(m.atPctPred)}% of predicted peak VO2; the lower limit for age ${d.age} is ${f0(atRef.lln)}%.`;
+    if (Math.abs(m.atPctPred - atRef.lln) <= LIMITS.atBorderlinePct.value) {
+      atAccept = ['normal', 'low'];
+      atWhy += ' This is borderline: the difference from the lower limit is within the error of the method, so both low and normal are accepted.';
+    }
   }
   steps.push({
     id: 'at', panels: [3, 4, 7],
     question: 'Where is the anaerobic threshold?',
     options: [{ value: 'normal', label: 'Normal' }, { value: 'low', label: 'Low' }, { value: 'nd', label: 'Not determined' }],
-    answer: atAns, because: atWhy,
+    answer: atAns, accept: atAccept, because: atWhy,
   });
 
   const brLow = m.breathingReserve < LIMITS.breathingReserveLowL.value || m.breathingReservePct < LIMITS.breathingReserveLowPct.value;
