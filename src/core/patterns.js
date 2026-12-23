@@ -34,6 +34,8 @@
  *   spo2Drop      fall in SpO2 at capacity, points
  *   eovAmp        amplitude of oscillatory ventilation, fraction of VE (0 = none)
  *   bmi           body mass index range used to draw weight, kg/m2
+ *   hb            Hb, g/dL; without it Hb is drawn within the normal range for sex
+ *   meds          medication line, or a list from which one is drawn
  */
 
 /** @typedef {[number, number]} Range */
@@ -107,6 +109,47 @@ export const PATTERNS = Object.freeze({
     bmi: [22, 27], capPct: [60, 73], atPct: null, atRelLln: [-9, -3], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2],
     tauO2: [45, 60], hrRest: [82, 98], hrPeakPct: [96, 102],
     stop: 'leg fatigue', indication: 'fatigue and exertional dyspnea after a prolonged illness', meds: 'none',
+  },
+  // W6e-T4.1, SHNEERSON-1978, KEARON-1993
+  chest_wall: {
+    label: 'Chest wall restriction (extrapulmonary)',
+    age: [35, 70], femaleP: 0.6,
+    ...common,
+    bmi: [19, 26], capPct: [78, 95], atPct: null, atRelLln: [3, 9], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2], tauO2: [45, 60],
+    hrRest: [76, 92], hrPeakPct: [94, 100],
+    paco2Rest: [39, 42], paco2Ex: [39.5, 42.5], rcpFrac: [0.6, 0.7], rcpDrop: [0, 2],
+    vdAlv: [0.03, 0.08], fev1Pct: null, fev1RelFvc: [0.98, 1.1], fvcPct: [32, 44],
+    icFracVC: [0.56, 0.64], vtMaxFracVC: [0.5, 0.58],
+    veCapPctMVV: [86, 97], spo2Rest: [96, 98], spo2Drop: [0, 2],
+    stop: 'dyspnea', indication: 'long-standing exertional dyspnea', meds: 'none',
+  },
+  // W6e-T4.1, AGOSTONI-2015, PIATTI-2022
+  anemia: {
+    label: 'Anemia',
+    age: [25, 65], femaleP: 0.6,
+    ...common,
+    bmi: [21, 27], capPct: [54, 72], atPct: null, atRelLln: [-10, -3], slopeBelow: [9.4, 10.4], slopeAbove: [8.8, 9.8],
+    tauO2: [45, 60], hrRest: [82, 98], hrPeakPct: [94, 101], hb: [7, 9.5],
+    stop: 'leg fatigue', indication: 'fatigue and exertional dyspnea', meds: 'none',
+  },
+  // W6e-T4.1, BRUBAKER-2011, WILMORE-1985
+  chronotropic: {
+    label: 'Chronotropic insufficiency',
+    age: [40, 72], femaleP: 0.45,
+    ...common,
+    capPct: [70, 86], atPct: null, atRelLln: [2.5, 6], slopeBelow: [9.4, 10.4], slopeAbove: [9.0, 10.0], tauO2: [45, 60],
+    hrRest: [50, 64], hrPeakPct: [60, 72],
+    stop: 'leg fatigue', indication: 'fatigue and reduced exercise tolerance', meds: ['none', 'beta-adrenergic blocker'],
+  },
+  // W6e-T4.1, JACK-2004, BRAT-2019
+  hyperventilation: {
+    label: 'Primary hyperventilation (anxiety or idiopathic)',
+    age: [25, 60], femaleP: 0.75,
+    ...common,
+    capPct: [80, 102], atPct: null, atRelLln: [3, 13], slopeBelow: [9.5, 10.6], slopeAbove: [9.3, 10.4],
+    hrRest: [82, 98], hrPeakPct: [92, 101],
+    paco2Rest: [30, 34], paco2Ex: [27, 30.5], rcpDrop: [1.5, 3.5], vdAlv: [0, 0.04],
+    stop: 'dyspnea', indication: 'unexplained exertional dyspnea', meds: 'none',
   },
 });
 

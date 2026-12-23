@@ -65,6 +65,10 @@ With 1.5 times the breath noise, at most 2% of marked anaerobic thresholds are m
 
 These figures describe agreement with this model, whose breaks are sharp and whose noise is random from breath to breath. They are not the accuracy to expect in patients, where software and expert readers disagree far more (KACZMAREK-2019).
 
+## Patterns the panels cannot separate
+
+Some conditions give the same gas exchange, and the key says so instead of naming a false difference. Without Hb, anemia and deconditioning are confused in about a quarter of simulated cases by a classifier given every other summary value; with Hb they separate completely. Primary hyperventilation is separated from pulmonary arterial hypertension here by O2 pulse, ΔVO2/ΔWR and usually SpO2, but early pulmonary vascular disease and chronic metabolic acidosis would need arterial blood gases. Chronotropic insufficiency from sinus node disease and from a beta-adrenergic blocker are one pattern. The clean separation of the other patterns reflects their ranges, not the overlap seen in patients.
+
 ## Known simplifications
 
 No phase I cardiodynamic step in VO2, no arterial blood gases, no blood pressure or ECG, no treadmill, a single FIO2 and barometric pressure, and no technical artifacts (leaks, swallowing, coughing). These are candidates for later milestones.

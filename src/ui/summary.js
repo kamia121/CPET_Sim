@@ -2,7 +2,7 @@
  * Rows of the summary table: measured value, reference or limit, and whether it is outside the limit.
  * Pure function so it can be tested; flags use the same limits as the key (src/core/key.js).
  */
-import { LIMITS, anaerobicThresholdPctPred, veVco2Nadir, veVco2Slope } from '../core/reference.js';
+import { HB_LLN, LIMITS, anaerobicThresholdPctPred, veVco2Nadir, veVco2Slope } from '../core/reference.js';
 
 export function summaryRows(c) {
   const m = c.summary, d = c.demographics, p = c.pred;
@@ -10,7 +10,9 @@ export function summaryRows(c) {
   const nad = veVco2Nadir(d), sl = veVco2Slope(d);
   const r0 = (x) => String(Math.round(x));
   const brLow = m.breathingReserve < LIMITS.breathingReserveLowL.value || m.breathingReservePct < LIMITS.breathingReserveLowPct.value;
+  const hbLln = HB_LLN[d.sex].value;
   return [
+    { label: 'Hb (g/dL)', value: c.vignette.hb, ref: `≥ ${hbLln}`, flag: Number(c.vignette.hb) < hbLln },
     { label: 'Peak VO2 (mL/min)', value: `${r0(m.peakVO2)} (${r0(m.peakVO2Pct)}%)`, ref: `${r0(p.peakVO2)}; LLN ${LIMITS.peakVO2LlnPct.value}%`, flag: m.peakVO2Pct < LIMITS.peakVO2LlnPct.value },
     { label: 'Peak VO2 (mL/kg/min)', value: m.peakVO2PerKg.toFixed(1), ref: '', flag: false },
     { label: 'Peak work rate (W)', value: r0(m.peakWR), ref: '', flag: false },
