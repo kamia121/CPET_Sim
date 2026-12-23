@@ -79,7 +79,7 @@ export function buildCase(desc) {
   // keep enough VO2 range above unloaded cycling for a readable ramp (a very small range gives a test
   // of one or two minutes, which a laboratory would repeat at a lower ramp rate)
   const cap = Math.max(capPct / 100 * pred.peakVO2, vo2Unloaded + 300);
-  const vo2AT = Math.min(cap - 120, Math.max(vo2Unloaded + 120, atPct / 100 * pred.peakVO2));
+  const vo2AT = Math.min(cap - 120, Math.max(vo2Unloaded + 60, atPct / 100 * pred.peakVO2));
   const hrPeak = draw(ph, P.hrPeakPct) / 100 * pred.peakHR;
   const params = {
     vo2Rest, vo2Unloaded, cap, vo2AT,

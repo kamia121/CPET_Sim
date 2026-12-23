@@ -48,20 +48,20 @@ If breath noise puts the detected anaerobic threshold more than 1 min from the m
 
 ## Accuracy on simulated tests
 
-Each cell gives the version 6 result, then the version 7 result, on the first breath draw and before the checks in `case.js`. Version 7 was scored on 300 seeds per pattern that were not used for tuning (1200000 onward), version 6 on 300 other seeds (500000 onward).
+Each cell gives the version 6 result, then the version 7 result, on the first breath draw and before the checks in `case.js`. Version 7 was scored on 300 seeds per pattern that were not used for tuning (3300000 onward), version 6 on 300 other seeds (500000 onward).
 
 | Pattern | Anaerobic threshold > 1 min off, % of marked | Not determined, % of tests | Low or normal differs from the model, % of marked |
 | --- | --- | --- | --- |
 | normal | 5, 0 | 0, 0 | 0, 0 |
 | heart_failure | 26, 0 | 15, 0 | 7, 2 |
-| pah | 23, 0 | 13, 0 | 6, 6 |
-| copd_dh | 23, 0 | 34, 30 | 18, 3 |
-| ild | 16, 0 | 5, 1 | 6, 1 |
-| deconditioning | 18, 0 | 7, 0 | 26, 16 |
+| pah | 23, 0 | 13, 0 | 6, 1 |
+| copd_dh | 23, 0 | 34, 25 | 18, 4 |
+| ild | 16, 0 | 5, 0 | 6, 3 |
+| deconditioning | 18, 0 | 7, 0 | 26, 2 |
 
-Percentages are rounded. The remaining disagreements between low and normal lie close to the lower limit, where 1 to 2 points of measurement error change the answer. The key therefore accepts both answers within 2.5 points of the limit. Expert readers differ by more than that (KACZMAREK-2019).
+Percentages are rounded. The remaining disagreements between low and normal lie close to the lower limit, where 1 to 2 points of measurement error change the answer. The key therefore accepts both answers within 2 points of the limit, about 9% of deconditioning tests, 8% of heart failure and PAH, 18% of ILD and 21% of COPD. Expert readers differ by more than that (KACZMAREK-2019). Version 7 also draws the anaerobic threshold in deconditioning clearly below its limit and lets it lie as little as 60 mL/min above unloaded VO2 (120 before), because the old floor lifted many heart failure, PAH and deconditioning cases into the normal range.
 
-With 1.5 times the breath noise, at most 4% of marked anaerobic thresholds are more than 1 min off. The respiratory compensation rule is unchanged. Before the check in `case.js` it places the point within 1 min in all normal and deconditioning tests, 55% of heart failure, 59% of PAH, 46% of ILD and no COPD tests, and more than 1 min off in 0 to 8%. Those wrong marks are reported as not determined.
+With 1.5 times the breath noise, at most 2% of marked anaerobic thresholds are more than 1 min off. The respiratory compensation rule is unchanged. Before the check in `case.js` it places the point within 1 min in all normal and deconditioning tests, 65% of heart failure, 82% of PAH, 50% of ILD and no COPD tests, and more than 1 min off in 0 to 9%. Those wrong marks are reported as not determined.
 
 These figures describe agreement with this model, whose breaks are sharp and whose noise is random from breath to breath. They are not the accuracy to expect in patients, where software and expert readers disagree far more (KACZMAREK-2019).
 

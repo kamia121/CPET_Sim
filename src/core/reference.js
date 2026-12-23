@@ -126,6 +126,6 @@ export const LIMITS = Object.freeze({
   hrReserveHigh: { value: 20, source: 'W6e-C7-HR', teaching: true, note: 'normal HRR about 0, SD 10; > 2 SD treated as large' },
   o2PulseLowPct: { value: 80, source: 'teaching', teaching: true, note: 'no single LLN in the reference; 80% of predicted used here' },
   spo2DropSignificant: { value: 4, source: 'teaching', teaching: true, note: 'a fall of 4 points or more counted as exercise desaturation' },
-  atBorderlinePct: { value: 2.5, source: 'teaching', teaching: true, note: 'points of predicted peak VO2 either side of the lower limit within which low and normal are both accepted; covers the V-slope error in simulated tests and is smaller than the disagreement between expert readers (KACZMAREK-2019)' },
+  atBorderlinePct: { value: 2, source: 'teaching', teaching: true, note: 'points of predicted peak VO2 either side of the lower limit within which low and normal are both accepted; covers the V-slope error in simulated tests and is smaller than the disagreement between expert readers (KACZMAREK-2019)' },
   peakRerAdequate: { value: 1.05, source: 'teaching', teaching: true, note: 'peak RER below this suggests a submaximal test' },
 });

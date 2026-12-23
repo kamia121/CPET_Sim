@@ -68,6 +68,14 @@ test('a time average at the end of the ramp is not a stray breath or two', () =>
   }
 });
 
+test('10-s averages leave no gap in slow breathing', () => {
+  // seed 202 breathes slowly in recovery; a chain of short bins used to collapse into one point
+  for (const [seed, pattern] of [[202, 'deconditioning'], [101, 'heart_failure']]) {
+    const pts = averageBreaths(buildCase({ v: 1, seed, pattern }).breaths, 's10');
+    for (let i = 1; i < pts.length; i++) assert.ok(pts[i].t - pts[i - 1].t < 21, `${pattern}: ${pts[i - 1].t} to ${pts[i].t} s`);
+  }
+});
+
 test('the default averaging is one of the choices on screen', () => {
   assert.ok(AVERAGING.some((a) => a.id === DEFAULT_AVERAGING));
 });
