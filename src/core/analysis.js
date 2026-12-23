@@ -67,9 +67,57 @@ export function vSlope(bins) {
   return { vo2, s1: a.slope, s2: b.slope, i1: a.intercept, i2: b.intercept };
 }
 
+/** Limits of the respiratory compensation search: seconds, and the evidence cut described in docs/MODEL.md. */
+export const RCP_RULE = Object.freeze({ minAfterAT: 60, minBeforeEnd: 30, minBins: 9, minEvidence: 8 });
+
+/** Least-squares fit of y = a + b x + c max(0, x - xb), a line that changes slope at xb. */
+function hingeFit(xs, ys, xb) {
+  // regress y and the hinge term on x, then the y residuals on the hinge residuals
+  const h = xs.map((x) => Math.max(0, x - xb));
+  const fy = linreg(xs, ys), fh = linreg(xs, h);
+  let shh = 0, shy = 0;
+  for (let i = 0; i < xs.length; i++) {
+    const rh = h[i] - (fh.intercept + fh.slope * xs[i]);
+    shh += rh * rh;
+    shy += rh * (ys[i] - (fy.intercept + fy.slope * xs[i]));
+  }
+  const change = shy / shh;
+  return { before: fy.slope - change * fh.slope, change, sse: fy.sse - change * shy };
+}
+
+/**
+ * Respiratory compensation point (BEAVER-1986, KEIR-2022): the one time after the anaerobic threshold at
+ * which VE/VCO2 turns up and PETCO2 starts to fall together. Both are fitted against time with a shared
+ * break. A steady drift, as when VD/VT rises or PaCO2 falls with work in pulmonary vascular disease, is
+ * fitted by a straight line and so gives no point.
+ * @param {object[]} ramp 10-s bins of the ramp
+ * @param {number} tAT    time of the anaerobic threshold, s
+ * @param {number} tEnd   end of exercise, s
+ * @returns {object|null} the bin at the break, or null (not determined)
+ */
+export function respiratoryCompensation(ramp, tAT, tEnd) {
+  const w = ramp.filter((b) => b.t >= tAT && b.t < tEnd);
+  if (w.length < RCP_RULE.minBins) return null;
+  const xs = w.map((b) => b.t / 60);
+  const ratio = w.map((b) => b.veVco2), pet = w.map((b) => b.petco2);
+  const lineSse = [linreg(xs, ratio).sse, linreg(xs, pet).sse];
+  let best = null;
+  for (let k = 2; k < w.length - 1; k++) {
+    if (w[k].t < tAT + RCP_RULE.minAfterAT || w[k].t > tEnd - RCP_RULE.minBeforeEnd) continue;
+    const r = hingeFit(xs, ratio, xs[k]), p = hingeFit(xs, pet, xs[k]);
+    if (!(r.change > 0 && p.change < 0)) continue;
+    const evidence = w.length * (Math.log(lineSse[0] / r.sse) + Math.log(lineSse[1] / p.sse));
+    if (!best || evidence > best.evidence) best = { evidence, r, p, bin: w[k] };
+  }
+  if (!best || best.evidence <= RCP_RULE.minEvidence) return null;
+  const rises = best.r.before + best.r.change > 0, falls = best.p.before + best.p.change < 0;
+  return rises && falls ? best.bin : null;
+}
+
 /**
  * @param {object[]} breaths
- * @param {object} ctx { tRamp0, tEnd, mvv, pred:{peakVO2, peakHR, o2Pulse}, weightKg, ramp }
+ * @param {object} ctx { tRamp0, tEnd, mvv, pred:{peakVO2, peakHR, o2Pulse}, weightKg, ramp, withholdRcp }
+ *   withholdRcp: report the respiratory compensation point as not determined (set by case.js)
  */
 export function summarize(breaths, ctx) {
   const bins = binBreaths(breaths, 10);
@@ -92,48 +140,24 @@ export function summarize(breaths, ctx) {
   const wrFit = linreg(slopeBins.map((b) => b.wr), slopeBins.map((b) => b.vo2));
   const vo2wr = wrFit.slope;
 
-  // VE/VCO2 nadir (30-s rolling) and respiratory compensation point
-  let nadir = Infinity, nadirIdx = -1;
+  // VE/VCO2 nadir (30-s rolling)
+  let nadir = Infinity;
   for (let i = 0; i + 2 < ex.length; i++) {
     const w = ex.slice(i, i + 3);
     const v = sum(w, 've') / (sum(w, 'vco2') / 1000);
-    if (v < nadir) { nadir = v; nadirIdx = i + 1; }
+    if (v < nadir) nadir = v;
   }
-  // respiratory compensation: the first ramp bin after the nadir from which the 30-s VE/VCO2 stays
-  // at least 1.5 above the nadir until end exercise (a sustained rise, not a noisy excursion)
-  const roll = ex.map((_, i) => {
-    const w = ex.slice(Math.max(0, i - 1), i + 2);
-    return sum(w, 've') / (sum(w, 'vco2') / 1000);
-  });
-  let rcpIdx = -1;
-  for (let i = ex.length - 1; i > nadirIdx; i--) {
-    if (roll[i] > nadir + 1.5 && ex[i].phase === PHASE.RAMP && ex[i].t > ctx.tRamp0 + 60) rcpIdx = i;
-    else break;
-  }
-  let rcp = rcpIdx >= 0 ? ex[rcpIdx] : null;
-
-  // anaerobic threshold by V-slope on 20-s averages of ramp data before respiratory compensation
-  const vsBins = (until) => binBreaths(breaths, 20).filter((b) => (b.phase === PHASE.RAMP
-    || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60)) && (!until || b.t < until.t));
-  let vs = vSlope(vsBins(rcp));
-  // Respiratory compensation answers the acidosis that starts at the anaerobic threshold, after a period of
-  // isocapnic buffering. A VE/VCO2 that is already rising before the anaerobic threshold (VD/VT that
-  // rises or PaCO2 that falls with work, as in pulmonary vascular disease) or with no buffering period after it is not
-  // compensation: drop that point and refit the V-slope on the whole ramp it had cut short.
+  // anaerobic threshold by V-slope on 20-s averages of the whole ramp, then the respiratory compensation
+  // point after it. The V-slope is not refitted on the data before that point: the modelled VCO2 has no
+  // further rise from hyperventilation, and in simulation the shorter fit placed the break less accurately.
   const nearestBin = (vo2) => ramp.reduce((best, b) => (Math.abs(b.vo2 - vo2) < Math.abs(best.vo2 - vo2) ? b : best), ramp[0]);
-  const isCompensation = (at) => {
-    const tAT = nearestBin(at.vo2).t;
-    return ex[nadirIdx].t >= tAT - 60 && rcp.t > tAT + 60;
-  };
-  if (rcp && !(vs && isCompensation(vs))) {
-    const refit = vSlope(vsBins(null));
-    if (vs || !refit || !isCompensation(refit)) rcp = null;
-    vs = refit;
-  }
+  const vs = vSlope(binBreaths(breaths, 20).filter((b) => b.phase === PHASE.RAMP
+    || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60)));
+  const atBin = vs ? nearestBin(vs.vo2) : null;
+  const rcp = atBin && !ctx.withholdRcp ? respiratoryCompensation(ramp, atBin.t, ctx.tEnd) : null;
   const slopeRegion = ex.filter((b) => !rcp || b.t < rcp.t);
   const veFit = linreg(slopeRegion.map((b) => b.vco2 / 1000), slopeRegion.map((b) => b.ve));
   const veVco2Slope = veFit.slope;
-  const atBin = vs ? nearestBin(vs.vo2) : null;
 
   const restB = breaths.filter((b) => b.phase === PHASE.REST);
   const spo2Rest = Math.round(sum(restB, 'spo2') / restB.length);

@@ -15,7 +15,9 @@ import { sampleBreaths } from './breaths.js';
 import { summarize } from './analysis.js';
 import { buildKey } from './key.js';
 
-export const GENERATOR_VERSION = 5;
+export const GENERATOR_VERSION = 6;
+/** Largest accepted distance between the detected and the model's respiratory compensation point, s. */
+export const RCP_MAX_ERROR = 60;
 
 /** @typedef {{ v: number, seed: number, pattern?: string }} Descriptor */
 
@@ -93,9 +95,13 @@ export function buildCase(desc) {
 
   const run = simulateWithRamp(params);
   const breaths = sampleBreaths(run, createStream(seed, 'breath-noise'));
-  const summary = summarize(breaths, {
-    tRamp0: run.tRamp0, tEnd: run.tEnd, mvv, pred, weightKg, ramp: run.rampWPerMin,
-  });
+  const ctx = { tRamp0: run.tRamp0, tEnd: run.tEnd, mvv, pred, weightKg, ramp: run.rampWPerMin };
+  let summary = summarize(breaths, ctx);
+  // Final check for teaching: a respiratory compensation point found in the breaths but far from the
+  // model's own is withheld (not determined). The model's time is never shown in its place.
+  if (summary.rcpTime != null && !(Math.abs(summary.rcpTime - run.tRCP) <= RCP_MAX_ERROR && run.tRCP != null)) {
+    summary = summarize(breaths, { ...ctx, withholdRcp: true });
+  }
 
   const c = {
     descriptor: { v: GENERATOR_VERSION, seed, pattern: desc.pattern },
