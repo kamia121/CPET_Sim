@@ -1,7 +1,7 @@
 /**
  * Summary measurements computed from the breath-by-breath data, the way a laboratory would compute
  * them: 10-s time bins for graph-derived quantities, a 30-s average at end exercise for peak values
- * (W6e-C6-PEAK), regression slopes, and a two-segment V-slope fit for the anaerobic threshold.
+ * (W6e-C6-PEAK), regression slopes, and a modified V-slope fit for the anaerobic threshold.
  * The summary never reads the model's hidden parameters; it sees only what a learner sees.
  */
 import { PHASE } from './model.js';
@@ -41,30 +41,64 @@ export function binBreaths(breaths, width = 10) {
   return out;
 }
 
+/** VO2 at any time from a local linear fit to the bins within `half` seconds (removes breath-to-breath noise). */
+function smoothedVo2(bins, half = 40) {
+  return (t) => {
+    const near = bins.filter((b) => Math.abs(b.t - t) < half);
+    const w = near.map((b) => 1 - ((b.t - t) / half) ** 2);
+    const sum = (f) => near.reduce((acc, b, i) => acc + w[i] * f(b), 0);
+    const s0 = sum(() => 1), s1 = sum((b) => b.t - t), s2 = sum((b) => (b.t - t) ** 2);
+    const y0 = sum((b) => b.vo2), y1 = sum((b) => (b.t - t) * b.vo2);
+    return (s2 * y0 - s1 * y1) / (s0 * s2 - s1 * s1);
+  };
+}
+
 /**
- * Two-segment V-slope fit on binned VCO2 vs VO2. Returns the VO2 at the break, or null when no
- * convincing break exists (the anaerobic threshold is then "not determined").
+ * Limits of the anaerobic threshold search. s1 and s1Sd: below the anaerobic threshold VCO2 rises about
+ * one for one with VO2 (SUE-1988), so the lower slope is held near 1. noise is the usual relative scatter of a
+ * 10-s VCO2 average. Times in s.
  */
-export function vSlope(bins) {
-  if (bins.length < 7) return null;
-  const xs = bins.map((b) => b.vo2), ys = bins.map((b) => b.vco2);
-  const range = Math.max(...xs) - Math.min(...xs);
+export const AT_RULE = Object.freeze({ afterStart: 60, beforeEnd: 60, s1: 1, s1Sd: 0.05, noise: 0.02, minEvidence: 10 });
+
+/**
+ * Anaerobic threshold by a modified V-slope (BEAVER-1986, SUE-1988): the time at which VCO2 starts to
+ * rise faster than the VO2-dependent line. VCO2 = a + s1 x VO2 + c x (time after the break), with s1 held
+ * near 1. The break is placed in time because VO2 may barely rise near the end of a test limited by O2
+ * transport, and a break placed on VO2 is then poorly defined.
+ * @param {object[]} ramp 10-s bins of the ramp
+ * @returns {object|null} time, VO2 at the break and the two V-slope lines, or null (not determined)
+ */
+export function vSlope(ramp, tStart, tEnd) {
+  if (ramp.length < 12) return null;
+  const at = smoothedVo2(ramp);
+  const xs = ramp.map((b) => at(b.t)), ys = ramp.map((b) => b.vco2);
+  // weighted by 1 / VCO2, so that a residual is a fraction of VCO2
+  const n = ramp.length, w = ys.map((y) => 1 / y);
+  const dot = (p, q) => p.reduce((acc, v, i) => acc + v * q[i], 0);
+  // remove the intercept from any column
+  const one = w, oo = dot(one, one);
+  const centre = (col) => { const v = col.map((x, i) => x * w[i]), k = dot(v, one) / oo; return v.map((x, i) => x - k * one[i]); };
+  const x = centre(xs), y = centre(ys);
+  const lambda = (AT_RULE.noise / AT_RULE.s1Sd) ** 2;
+  const sxx = dot(x, x) + lambda, sxy = dot(x, y) + lambda * AT_RULE.s1, syy = dot(y, y) + lambda * AT_RULE.s1 ** 2;
+  const line = syy - sxy ** 2 / sxx;
   let best = null;
-  for (let k = 3; k <= bins.length - 3; k++) {
-    const a = linreg(xs.slice(0, k), ys.slice(0, k));
-    const b = linreg(xs.slice(k), ys.slice(k));
-    const sse = a.sse + b.sse;
-    if (!best || sse < best.sse) best = { k, a, b, sse };
+  for (let t = tStart + AT_RULE.afterStart; t <= tEnd - AT_RULE.beforeEnd; t += 5) {
+    const h = centre(ramp.map((b) => Math.max(0, b.t - t)));
+    const shh = dot(h, h), sxh = dot(x, h), shy = dot(h, y), det = sxx * shh - sxh ** 2;
+    const s1 = (sxy * shh - shy * sxh) / det, c = (shy * sxx - sxy * sxh) / det;
+    const sse = syy - s1 * sxy - c * shy;
+    if (c > 0 && (!best || sse < best.sse)) best = { t, s1, c, sse };
   }
-  if (!best) return null;
-  const { a, b } = best;
-  if (!(a.slope > 0.7 && a.slope < 1.25 && b.slope - a.slope >= 0.15)) return null;
-  const xi = (b.intercept - a.intercept) / (a.slope - b.slope);
-  const lo = Math.min(...xs), hi = Math.max(...xs);
-  const vo2 = xi > lo && xi < hi ? xi : xs[best.k];
-  // a break in the last tenth of the range cannot be separated from end-exercise noise
-  if ((vo2 - lo) / range > 0.9 || (vo2 - lo) / range < 0.1) return null;
-  return { vo2, s1: a.slope, s2: b.slope, i1: a.intercept, i2: b.intercept };
+  if (!best || n * Math.log(line / best.sse) <= AT_RULE.minEvidence) return null;
+  // the lines drawn on the V-slope graph: the fitted lower line, and the upper line through the break
+  const { t, s1, c } = best, vo2 = at(t);
+  const i1 = dot(ys.map((v, i) => (v - s1 * xs[i] - c * Math.max(0, ramp[i].t - t)) * w[i]), one) / oo;
+  const y0 = i1 + s1 * vo2;
+  let num = 0, den = 0;
+  ramp.forEach((b, i) => { if (b.t > t) { num += (xs[i] - vo2) * (ys[i] - y0); den += (xs[i] - vo2) ** 2; } });
+  const s2 = num / den;
+  return { t, vo2, s1, s2, i1, i2: y0 - s2 * vo2 };
 }
 
 /** Limits of the respiratory compensation search: seconds, and the evidence cut described in docs/MODEL.md. */
@@ -147,14 +181,12 @@ export function summarize(breaths, ctx) {
     const v = sum(w, 've') / (sum(w, 'vco2') / 1000);
     if (v < nadir) nadir = v;
   }
-  // anaerobic threshold by V-slope on 20-s averages of the whole ramp, then the respiratory compensation
-  // point after it. The V-slope is not refitted on the data before that point: the modelled VCO2 has no
-  // further rise from hyperventilation, and in simulation the shorter fit placed the break less accurately.
-  const nearestBin = (vo2) => ramp.reduce((best, b) => (Math.abs(b.vo2 - vo2) < Math.abs(best.vo2 - vo2) ? b : best), ramp[0]);
-  const vs = vSlope(binBreaths(breaths, 20).filter((b) => b.phase === PHASE.RAMP
-    || (b.phase === PHASE.UNLOADED && b.t > ctx.tRamp0 - 60)));
-  const atBin = vs ? nearestBin(vs.vo2) : null;
-  const rcp = atBin && !ctx.withholdRcp ? respiratoryCompensation(ramp, atBin.t, ctx.tEnd) : null;
+  // anaerobic threshold by the modified V-slope on the whole ramp, then the respiratory compensation point
+  // after it. The V-slope is not refitted on the data before that point: the modelled VCO2 has no further
+  // rise from hyperventilation, and in simulation the shorter fit placed the break less accurately.
+  const vs = vSlope(ramp, ctx.tRamp0, ctx.tEnd);
+  const atBin = vs ? ramp.reduce((best, b) => (Math.abs(b.t - vs.t) < Math.abs(best.t - vs.t) ? b : best), ramp[0]) : null;
+  const rcp = vs && !ctx.withholdRcp ? respiratoryCompensation(ramp, vs.t, ctx.tEnd) : null;
   const slopeRegion = ex.filter((b) => !rcp || b.t < rcp.t);
   const veFit = linreg(slopeRegion.map((b) => b.vco2 / 1000), slopeRegion.map((b) => b.ve));
   const veVco2Slope = veFit.slope;
@@ -168,7 +200,7 @@ export function summarize(breaths, ctx) {
     peakVCO2, peakRER: peakVCO2 / peakVO2, peakWR, unloadedVO2,
     vo2wr, vo2wrIntercept: wrFit.intercept,
     atVO2: vs ? vs.vo2 : null, atPctPred: vs ? 100 * vs.vo2 / ctx.pred.peakVO2 : null,
-    atTime: atBin ? atBin.t : null, vSlopeS1: vs ? vs.s1 : null, vSlopeS2: vs ? vs.s2 : null,
+    atTime: vs ? vs.t : null, vSlopeS1: vs ? vs.s1 : null, vSlopeS2: vs ? vs.s2 : null,
     vSlopeI1: vs ? vs.i1 : null, vSlopeI2: vs ? vs.i2 : null,
     petco2AtAT: atBin ? atBin.petco2 : null,
     rcpTime: rcp ? rcp.t : null,

@@ -254,13 +254,15 @@ export function averageBreaths(breaths, mode = 'breath') {
     groups[groups.length - 1].push(b);
   }
   // a phase can end just after a bin starts; one or two breaths alone would plot as an outlier, so they
-  // join the bin before them
+  // join the bin before them. Only the last bin of a phase is merged: slow breathing also gives short bins,
+  // and merging those one after another would leave gaps in rest and recovery
   const merged = [];
-  for (const g of groups) {
-    const prev = merged[merged.length - 1];
-    if (prev && prev[0].phase === g[0].phase && g.length <= prev.length / 2) prev.push(...g);
+  groups.forEach((g, i) => {
+    const prev = merged[merged.length - 1], next = groups[i + 1];
+    const last = !next || next[0].phase !== g[0].phase;
+    if (last && prev && prev[0].phase === g[0].phase && g.length <= prev.length / 2) prev.push(...g);
     else merged.push(g);
-  }
+  });
   return merged.map((g) => meanOf(g, g.reduce((a, x) => a + x.t, 0) / g.length, g[0].phase));
 }
 

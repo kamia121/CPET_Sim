@@ -12,12 +12,16 @@ import { PATTERNS, PATTERN_IDS } from './patterns.js';
  * @property {string} question
  * @property {{value:string,label:string}[]} options
  * @property {string} answer   option value
+ * @property {string[]} [accept] every accepted option when the finding is too close to its limit to call
  * @property {string} because  short reason built from the case's numbers
  * @property {number[]} panels which of the nine panels show it
  */
 
 const f0 = (x) => Math.round(x).toString();
 const f1 = (x) => x.toFixed(1);
+
+/** Whether an answer matches the key, counting both sides of a borderline finding. */
+export const isCorrect = (step, value) => (step.accept ?? [step.answer]).includes(value);
 
 /** @returns {Step[]} */
 export function buildKey(c) {
@@ -34,19 +38,23 @@ export function buildKey(c) {
   });
 
   const atRef = anaerobicThresholdPctPred(d);
-  let atAns, atWhy;
+  let atAns, atWhy, atAccept;
   if (m.atVO2 == null) {
     atAns = 'nd';
     atWhy = 'The VCO2 vs VO2 relation (panel 3) shows no clear change in slope before the test ended, so the anaerobic threshold cannot be determined.';
   } else {
     atAns = m.atPctPred < atRef.lln ? 'low' : 'normal';
     atWhy = `V-slope break at VO2 ${f0(m.atVO2)} mL/min, ${f0(m.atPctPred)}% of predicted peak VO2; the lower limit for age ${d.age} is ${f0(atRef.lln)}%.`;
+    if (Math.abs(m.atPctPred - atRef.lln) <= LIMITS.atBorderlinePct.value) {
+      atAccept = ['normal', 'low'];
+      atWhy += ' This is borderline: the difference from the lower limit is within the error of the method, so both low and normal are accepted.';
+    }
   }
   steps.push({
     id: 'at', panels: [3, 4, 7],
     question: 'Where is the anaerobic threshold?',
     options: [{ value: 'normal', label: 'Normal' }, { value: 'low', label: 'Low' }, { value: 'nd', label: 'Not determined' }],
-    answer: atAns, because: atWhy,
+    answer: atAns, accept: atAccept, because: atWhy,
   });
 
   const brLow = m.breathingReserve < LIMITS.breathingReserveLowL.value || m.breathingReservePct < LIMITS.breathingReserveLowPct.value;
@@ -103,5 +111,5 @@ export const PATTERN_TEACHING = Object.freeze({
   pah: 'The obliterated pulmonary vascular bed limits the rise in cardiac output, so the O2 pulse plateaus, the anaerobic threshold is low and ΔVO2/ΔWR is shallow, much as in heart failure. Gas exchange sets pulmonary vascular disease apart. Lung units that are ventilated but poorly perfused fail to recruit, so VD/VT stays high, VE/VCO2 is high and barely falls from rest (panels 4 and 6). Together with hyperventilation, this makes PETCO2 low at rest and falling during exercise (panel 7), where heart failure shows a PETCO2 that rises. Resting SpO2 is often normal, but SpO2 usually falls during exercise out of proportion to the work, and breathing reserve remains adequate.',
   copd_dh: 'Ventilation, not the circulation, ends the test. Peak VE approaches the MVV, so breathing reserve is exhausted (panels 5 and 9), and tidal volume stops rising early as end-expiratory lung volume climbs (dynamic hyperinflation). Heart rate reserve is large because the heart is never pushed to its limit, while the anaerobic threshold, when it can be found, is normal or only modestly low. PETCO2 may rise near the end as VE cannot keep pace with VCO2.',
   ild: 'In a small, stiff lung VT levels off early near the IC, and further VE comes from breathing frequency, which often exceeds 50 breaths/min (panel 9). Destroyed capillary bed and uneven ventilation keep VD/VT high, so VE/VCO2 is elevated (panels 4 and 6), while a shortened capillary transit time usually makes SpO2 fall as work rises (panel 7). The same capillary loss can restrain cardiac output, which lowers the O2 pulse and often the anaerobic threshold (panels 2 and 3). Breathing reserve is low in many patients but may be preserved when gas exchange or the circulation ends the test first. FEV1/FVC is normal or high and the IC holds steady during exercise, which separates this from COPD with dynamic hyperinflation; the low FVC and rapid shallow breathing separate it from pulmonary arterial hypertension.',
-  deconditioning: 'O2 transport and the lungs are intact but the muscles have lost oxidative capacity and the heart has lost stroke volume reserve from inactivity. Peak VO2 is mildly reduced with a low-normal anaerobic threshold, heart rate reaches its predicted peak at a low work rate, and the O2 pulse is reduced but keeps rising. ΔVO2/ΔWR, VE/VCO2, breathing reserve and SpO2 are normal, which separates this from heart failure and lung disease.',
+  deconditioning: 'O2 transport and the lungs are intact but the muscles have lost oxidative capacity and the heart has lost stroke volume reserve from inactivity. Peak VO2 is mildly reduced and the anaerobic threshold is low, heart rate reaches its predicted peak at a low work rate, and the O2 pulse is reduced but keeps rising. ΔVO2/ΔWR, VE/VCO2, breathing reserve and SpO2 are normal, which separates this from heart failure and lung disease.',
 });

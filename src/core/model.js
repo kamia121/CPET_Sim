@@ -91,7 +91,6 @@ export function heartRateFor(vo2, p) {
 export function simulate(p, rampWPerMin) {
   const { rest, unloaded, recovery, maxRamp } = DURATION;
   const tRamp0 = rest + unloaded;
-  const wrAT = Math.max(0, (p.vo2AT - p.vo2Unloaded) / p.slopeBelow);
   const vo2RCP = p.vo2AT + p.rcpFrac * (p.cap - p.vo2AT);
   const capSoft = 0.035 * p.cap;
   const ventCapSoft = 0.02 * p.veCap;
@@ -111,6 +110,7 @@ export function simulate(p, rampWPerMin) {
     spo2: [], hr: [], ic: [], vdvt: [], veDemand: [],
   };
   let vo2 = p.vo2Rest, vco2Aer = vco2Rest, excess = 0, hr = p.hrRest, vt = p.vtRest;
+  let wrAT = null; // work rate at which VO2 reaches the anaerobic threshold
   let tEnd = null, ventOverload = 0, paEnd = p.paco2Ex, tAT = null, tRCP = null, stopReason = null;
   const a0 = (p.rRest - p.s1) * p.vo2Rest; // aerobic VCO2 intercept so that R(rest) = rRest
 
@@ -121,7 +121,9 @@ export function simulate(p, rampWPerMin) {
     else if (tEnd == null) {
       phase = PHASE.RAMP;
       wr = (t - tRamp0) * rampWPerMin / 60;
-      demand = wr <= wrAT ? p.vo2Unloaded + p.slopeBelow * wr : p.vo2AT + p.slopeAbove * (wr - wrAT);
+      // the slope changes when VO2 itself, which lags the demand, reaches the anaerobic threshold
+      if (wrAT == null && vo2 >= p.vo2AT) { wrAT = wr; tAT = t; }
+      demand = p.vo2Unloaded + p.slopeBelow * (wrAT == null ? wr : wrAT) + (wrAT == null ? 0 : p.slopeAbove * (wr - wrAT));
     } else {
       phase = PHASE.RECOVERY;
       demand = p.vo2Rest * 1.05;
@@ -133,13 +135,14 @@ export function simulate(p, rampWPerMin) {
     vo2 += (demandCapped - vo2) / p.tauO2;
     vco2Aer += (a0 + p.s1 * demandCapped - vco2Aer) / (1.25 * p.tauO2); // CO2 stores slow VCO2 kinetics
     // CO2 from buffering: grows with VO2 above the anaerobic threshold and with the anaerobic share of
-    // the energy demand that O2 delivery cannot meet (demand at normal efficiency minus supplied VO2)
-    const energyDemand = phase === PHASE.RAMP ? p.vo2Unloaded + p.slopeBelow * wr : demand;
-    const deficit = phase === PHASE.RAMP ? Math.max(0, energyDemand - demandCapped) : 0;
-    const exTarget = phase === PHASE.RECOVERY ? 0 : p.kx * (Math.max(0, vo2 - p.vo2AT) + 0.6 * deficit);
-    excess += (exTarget - excess) / (phase === PHASE.RECOVERY ? 90 : 25);
+    // the energy demand that O2 delivery cannot meet (demand at normal efficiency minus supplied VO2).
+    // Both start at the anaerobic threshold, so VCO2 leaves its lower slope at that VO2 and not later.
+    if (phase === PHASE.RECOVERY) excess -= excess / 90;
+    else if (wrAT != null) {
+      const deficit = Math.max(0, p.vo2Unloaded + p.slopeBelow * wr - demandCapped);
+      excess = p.kx * (Math.max(0, vo2 - p.vo2AT) + 0.6 * deficit);
+    }
     const vco2 = vco2Aer + excess;
-    if (tAT == null && phase === PHASE.RAMP && vo2 >= p.vo2AT) tAT = t;
     if (tRCP == null && phase === PHASE.RAMP && vo2 >= vo2RCP) tRCP = t;
 
     // PaCO2 set point

@@ -104,7 +104,7 @@ export const PATTERNS = Object.freeze({
     label: 'Deconditioning',
     age: [30, 65], femaleP: 0.5,
     ...common,
-    bmi: [22, 30], capPct: [60, 73], atPct: null, atRelLln: [-5, 1], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2],
+    bmi: [22, 27], capPct: [60, 73], atPct: null, atRelLln: [-9, -3], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2],
     tauO2: [45, 60], hrRest: [82, 98], hrPeakPct: [96, 102],
     stop: 'leg fatigue', indication: 'fatigue and exertional dyspnea after a prolonged illness', meds: 'none',
   },

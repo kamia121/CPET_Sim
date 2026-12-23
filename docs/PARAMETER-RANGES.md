@@ -6,10 +6,10 @@ Generated from `src/core/patterns.js` by `npm run params`. Do not edit by hand. 
 | --- | --- | --- | --- | --- | --- | --- |
 | age | 25 to 70 | 45 to 72 | 30 to 65 | 55 to 75 | 50 to 75 | 30 to 65 |
 | femaleP | 0.5 | 0.25 | 0.7 | 0.45 | 0.35 | 0.5 |
-| bmi | 21 to 28 | 22 to 29 | 21 to 28 | 21 to 28 | 22 to 30 | 22 to 30 |
+| bmi | 21 to 28 | 22 to 29 | 21 to 28 | 21 to 28 | 22 to 30 | 22 to 27 |
 | capPct | 92 to 115 | 40 to 58 | 42 to 58 | 92 to 108 | 48 to 68 | 60 to 73 |
 | atPct | 52 to 62 | 26 to 35 | 26 to 35 | — | — | — |
-| atRelLln | — | — | — | 0 to 6 | -13 to -1 | -5 to 1 |
+| atRelLln | — | — | — | 0 to 6 | -13 to -1 | -9 to -3 |
 | slopeBelow | 9.6 to 10.8 | 8.6 to 9.6 | 8.4 to 9.4 | 9.2 to 10.2 | 8.8 to 9.8 | 9.4 to 10.4 |
 | slopeAbove | 9.4 to 10.6 | 4.5 to 6.5 | 4.5 to 6.5 | 9 to 10 | 6.5 to 8.5 | 9.2 to 10.2 |
 | tauO2 | 35 to 45 | 65 to 95 | 60 to 85 | 50 to 70 | 50 to 70 | 45 to 60 |

@@ -4,6 +4,7 @@
  * State lives in the URL (?case=1-<seed>[-pattern]) and in memory only.
  */
 import { buildCase, decodeDescriptor, GENERATOR_VERSION } from '../core/case.js';
+import { isCorrect } from '../core/key.js';
 import { PATTERNS, PATTERN_IDS } from '../core/patterns.js';
 import { renderPanels, PANEL_DEFS, LAYOUTS, AVERAGING, DEFAULT_AVERAGING, panelsForStep, localizePanels } from './panels.js';
 import { reportTable } from './report.js';
@@ -102,21 +103,29 @@ function renderSteps(c) {
     const answered = state.answers[i] !== undefined;
     const slots = panelsForStep(s, layout);
     const hint = s.panels.length === 9 ? 'panels all' : slots.length ? `panel${slots.length > 1 ? 's' : ''} ${slots.join(', ')}` : '';
-    const correct = answered && state.answers[i] === s.answer;
-    const opts = s.options.map((o) => `<label class="opt${answered && o.value === s.answer ? ' is-answer' : ''}${answered && o.value === state.answers[i] && !correct ? ' is-wrong' : ''}">
+    const correct = answered && isCorrect(s, state.answers[i]);
+    const opts = s.options.map((o) => `<label class="opt${answered && isCorrect(s, o.value) ? ' is-answer' : ''}${answered && o.value === state.answers[i] && !correct ? ' is-wrong' : ''}">
       <input type="radio" name="q${i}" value="${esc(o.value)}" ${answered ? 'disabled' : ''} ${state.answers[i] === o.value ? 'checked' : ''}> ${esc(o.label)}</label>`).join('');
     out.push(`<fieldset class="step" data-step="${i}"><legend>${i + 1}. ${esc(s.question)} <span class="panels-hint">${hint}</span></legend>
       <div class="opts">${opts}</div>
-      ${answered ? `<p class="feedback ${correct ? 'ok' : 'bad'}">${correct ? 'Correct.' : `Key: ${esc(s.options.find((o) => o.value === s.answer).label)}.`} ${esc(localizePanels(s.because, layout))}</p>`
+      ${answered ? `<p class="feedback ${correct ? 'ok' : 'bad'}">${correct ? 'Correct.' : `Key: ${esc(s.options.filter((o) => isCorrect(s, o.value)).map((o) => o.label).join(' or '))}.`} ${esc(localizePanels(s.because, layout))}</p>`
         : `<button type="button" class="submit" data-step="${i}">Submit</button>`}
     </fieldset>`);
   });
   if (state.revealed) {
-    const score = c.key.filter((s, i) => state.answers[i] === s.answer).length;
-    out.push(`<div class="reveal-card"><h3>${esc(c.patternLabel)}</h3><p>${score} of ${c.key.length} steps matched the key. The anaerobic threshold (AT) and respiratory compensation point (RCP) found in the data are now marked on the time graphs and the V-slope graph.</p>
+    const score = c.key.filter((s, i) => isCorrect(s, state.answers[i])).length;
+    out.push(`<div class="reveal-card"><h3>${esc(c.patternLabel)}</h3><p>${score} of ${c.key.length} steps matched the key. ${markedPoints(c.summary)}</p>
       <details><summary>Model parameters behind this case</summary>${renderTruth(c)}</details></div>`);
   }
   return out.join('');
+}
+
+/** What the revealed graphs mark, and what the data did not allow to be marked. */
+function markedPoints(m) {
+  const at = m.atTime != null, rcp = m.rcpTime != null;
+  if (at && rcp) return 'The anaerobic threshold (AT) and respiratory compensation point (RCP) found in the data are now marked on the time graphs, and the AT on the V-slope graph.';
+  if (at) return 'The anaerobic threshold (AT) found in the data is now marked on the time graphs and the V-slope graph. The respiratory compensation point (RCP) was not determined, because VE/VCO2 and PETCO2 do not change direction together clearly enough to place it.';
+  return 'Neither the anaerobic threshold (AT) nor the respiratory compensation point (RCP) was determined, because the test ended before the data showed a clear change in slope.';
 }
 
 function renderTruth(c) {

@@ -15,9 +15,11 @@ import { sampleBreaths } from './breaths.js';
 import { summarize } from './analysis.js';
 import { buildKey } from './key.js';
 
-export const GENERATOR_VERSION = 6;
+export const GENERATOR_VERSION = 7;
 /** Largest accepted distance between the detected and the model's respiratory compensation point, s. */
 export const RCP_MAX_ERROR = 60;
+/** Largest accepted distance between the detected and the model's anaerobic threshold, s. */
+export const AT_MAX_ERROR = 60;
 
 /** @typedef {{ v: number, seed: number, pattern?: string }} Descriptor */
 
@@ -77,7 +79,7 @@ export function buildCase(desc) {
   // keep enough VO2 range above unloaded cycling for a readable ramp (a very small range gives a test
   // of one or two minutes, which a laboratory would repeat at a lower ramp rate)
   const cap = Math.max(capPct / 100 * pred.peakVO2, vo2Unloaded + 300);
-  const vo2AT = Math.min(cap - 120, Math.max(vo2Unloaded + 120, atPct / 100 * pred.peakVO2));
+  const vo2AT = Math.min(cap - 120, Math.max(vo2Unloaded + 60, atPct / 100 * pred.peakVO2));
   const hrPeak = draw(ph, P.hrPeakPct) / 100 * pred.peakHR;
   const params = {
     vo2Rest, vo2Unloaded, cap, vo2AT,
@@ -94,9 +96,15 @@ export function buildCase(desc) {
   };
 
   const run = simulateWithRamp(params);
-  const breaths = sampleBreaths(run, createStream(seed, 'breath-noise'));
   const ctx = { tRamp0: run.tRamp0, tEnd: run.tEnd, mvv, pred, weightKg, ramp: run.rampWPerMin };
-  let summary = summarize(breaths, ctx);
+  // Breath noise rarely (under 1% of cases) moves the V-slope break more than a minute from the model's
+  // anaerobic threshold. Such a test would teach a wrong reading, so its breath noise is drawn again.
+  let breaths, summary;
+  for (let draws = 1; draws <= 5; draws++) {
+    breaths = sampleBreaths(run, createStream(seed, draws === 1 ? 'breath-noise' : `breath-noise-${draws}`));
+    summary = summarize(breaths, ctx);
+    if (summary.atTime == null || (run.tAT != null && Math.abs(summary.atTime - run.tAT) <= AT_MAX_ERROR)) break;
+  }
   // Final check for teaching: a respiratory compensation point found in the breaths but far from the
   // model's own is withheld (not determined). The model's time is never shown in its place.
   if (summary.rcpTime != null && !(Math.abs(summary.rcpTime - run.tRCP) <= RCP_MAX_ERROR && run.tRCP != null)) {
