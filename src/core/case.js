@@ -8,14 +8,14 @@
 import { createStream } from './prng.js';
 import { PATTERNS, PATTERN_IDS } from './patterns.js';
 import {
-  predictedPeakVO2, predictedPeakHR, predictedO2Pulse, predictedSpirometry, indirectMVV, anaerobicThresholdPctPred,
+  predictedPeakVO2, predictedPeakHR, predictedO2Pulse, predictedSpirometry, indirectMVV, anaerobicThresholdPctPred, HB_LLN,
 } from './reference.js';
 import { simulateWithRamp } from './model.js';
 import { sampleBreaths } from './breaths.js';
 import { summarize } from './analysis.js';
 import { buildKey } from './key.js';
 
-export const GENERATOR_VERSION = 7;
+export const GENERATOR_VERSION = 8;
 /** Largest accepted distance between the detected and the model's respiratory compensation point, s. */
 export const RCP_MAX_ERROR = 60;
 /** Largest accepted distance between the detected and the model's anaerobic threshold, s. */
@@ -111,13 +111,19 @@ export function buildCase(desc) {
     summary = summarize(breaths, { ...ctx, withholdRcp: true });
   }
 
+  // Hb is drawn in the normal range (HB_LLN and above) except in a pattern that sets it
+  const hbDraw = (sex === 'M' ? 14.5 : 13.2) + 0.6 * demo.normal();
+  const extra = createStream(seed, 'vignette');
+  const hb = P.hb ? draw(extra, P.hb) : Math.max(HB_LLN[sex].value, hbDraw);
+  const meds = Array.isArray(P.meds) ? P.meds[extra.int(0, P.meds.length - 1)] : P.meds;
+
   const c = {
     descriptor: { v: GENERATOR_VERSION, seed, pattern: desc.pattern },
     code: encodeDescriptor({ v: GENERATOR_VERSION, seed, pattern: desc.pattern }),
     pattern: patternId, patternLabel: P.label,
     demographics, pred,
     spirometry: { fev1, fvc, fev1Pct: 100 * fev1 / spiroPred.fev1, fvcPct: 100 * fvc / spiroPred.fvc, ratio: fev1 / fvc, ic: params.icRest, mvv },
-    vignette: { indication: P.indication, meds: P.meds, stop: run.stopReason === 'ventilatory' ? 'dyspnea' : P.stop, hb: Number((sex === 'M' ? 14.5 : 13.2) + 0.6 * demo.normal()).toFixed(1) },
+    vignette: { indication: P.indication, meds, stop: run.stopReason === 'ventilatory' ? 'dyspnea' : P.stop, hb: hb.toFixed(1) },
     protocol: { rampWPerMin: run.rampWPerMin, tRamp0: run.tRamp0, tEnd: run.tEnd, rest: 180, unloaded: 180, recovery: 120 },
     truth: { params, tAT: run.tAT, tRCP: run.tRCP, stopReason: run.stopReason, vo2RCP: run.vo2RCP },
     breaths, summary,

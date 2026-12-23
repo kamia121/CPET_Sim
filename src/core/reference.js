@@ -109,6 +109,12 @@ export function predictedSpirometry(d) {
   return { fev1: fev1.M, fvc: fvc.M, fev1Lln: fev1.lln, fvcLln: fvc.lln };
 }
 
+/** Hb below which anemia is present in adults, g/dL (WHO-2024; women who are not pregnant). */
+export const HB_LLN = Object.freeze({
+  M: { value: 13, source: 'WHO-2024' },
+  F: { value: 12, source: 'WHO-2024' },
+});
+
 /** Indirect MVV = FEV1 x 40 (W6e-C7-BR). */
 export function indirectMVV(fev1L) {
   return 40 * fev1L;

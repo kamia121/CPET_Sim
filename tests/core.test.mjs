@@ -114,7 +114,7 @@ test('respiratory compensation is never marked at or before the anaerobic thresh
 
 test('a marked respiratory compensation point is close to the model and found often enough', () => {
   // share of cases with a marked point; COPD with dynamic hyperinflation ends before compensation
-  const least = { normal: 0.95, deconditioning: 0.8, heart_failure: 0.3, pah: 0.4, ild: 0.25, copd_dh: 0 };
+  const least = { normal: 0.95, deconditioning: 0.8, heart_failure: 0.3, pah: 0.4, ild: 0.25, copd_dh: 0, chest_wall: 0, anemia: 0.8, chronotropic: 0.8, hyperventilation: 0.6 };
   const N = 100;
   for (const pattern of PATTERN_IDS) {
     let marked = 0, withheld = 0;
@@ -149,7 +149,7 @@ test('respiratory compensation needs a break, not a steady drift', () => {
 
 test('the marked anaerobic threshold is close to the model in every pattern', () => {
   // COPD with dynamic hyperinflation often ends within minutes of the anaerobic threshold
-  const least = { normal: 0.98, deconditioning: 0.97, heart_failure: 0.97, pah: 0.97, ild: 0.95, copd_dh: 0.55 };
+  const least = { normal: 0.98, deconditioning: 0.97, heart_failure: 0.97, pah: 0.97, ild: 0.95, copd_dh: 0.55, chest_wall: 0.95, anemia: 0.95, chronotropic: 0.97, hyperventilation: 0.97 };
   const N = 60;
   for (const pattern of PATTERN_IDS) {
     const errors = [];

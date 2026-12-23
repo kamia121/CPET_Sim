@@ -6,7 +6,7 @@ This is an uncalibrated educational tool built from published reference values. 
 
 ## Patterns
 
-Normal response, heart failure with reduced ejection fraction, pulmonary arterial hypertension, COPD with dynamic hyperinflation, interstitial lung disease, and deconditioning. Myopathy, obesity, poor effort, hyperventilation and mixed patterns are planned.
+Normal response, heart failure with reduced ejection fraction, pulmonary arterial hypertension, COPD with dynamic hyperinflation, interstitial lung disease, deconditioning, chest wall restriction, anemia, chronotropic insufficiency, and primary hyperventilation. Myopathy, obesity, poor effort and mixed patterns are planned.
 
 ## Display options
 
@@ -21,7 +21,7 @@ npm test
 npm start
 ```
 
-Open http://127.0.0.1:5173. A case link such as `?case=4-123456` hides the pattern; `?case=4-123456-heart_failure` fixes it for practice. `npm run check` prints how often each pattern produces each finding across many seeds.
+Open http://127.0.0.1:5173. A case link such as `?case=8-123456` hides the pattern; `?case=8-123456-heart_failure` fixes it for practice. `npm run check` prints how often each pattern produces each finding across many seeds.
 
 ## For contributors and coding agents
 
