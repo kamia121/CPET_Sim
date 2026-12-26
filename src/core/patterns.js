@@ -111,15 +111,15 @@ export const PATTERNS = Object.freeze({
     tauO2: [45, 60], hrRest: [82, 98], hrPeakPct: [96, 102],
     stop: 'leg fatigue', indication: 'fatigue and exertional dyspnea after a prolonged illness', meds: 'none',
   },
-  // W6e-T4.1, SHNEERSON-1978, KEARON-1993
+  // W6e-T4.1, SHNEERSON-1978, PHILLIPS-1989, KEARON-1993
   chest_wall: {
     label: 'Chest wall restriction (extrapulmonary)',
     age: [35, 70], femaleP: 0.6,
     ...common,
-    bmi: [19, 26], capPct: [78, 95], atPct: null, atRelLln: [3, 9], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2], tauO2: [45, 60],
+    bmi: [19, 26], capPct: [90, 108], atPct: null, atRelLln: [3, 9], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2], tauO2: [45, 60],
     hrRest: [76, 92], hrPeakPct: [94, 100],
     paco2Rest: [39, 42], paco2Ex: [39.5, 42.5], rcpFrac: [0.6, 0.7], rcpDrop: [0, 2],
-    vdAlv: [0.03, 0.08], fev1Pct: null, fev1RelFvc: [0.98, 1.1], fvcPct: [32, 44],
+    vdAlv: [0.03, 0.08], fev1Pct: null, fev1RelFvc: [0.98, 1.1], fvcPct: [30, 40],
     icFracVC: [0.56, 0.64], vtMaxFracVC: [0.5, 0.58],
     veCapPctMVV: [86, 97], spo2Rest: [96, 98], spo2Drop: [0, 2],
     stop: 'dyspnea', indication: 'long-standing exertional dyspnea', meds: 'none',

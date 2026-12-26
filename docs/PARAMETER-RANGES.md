@@ -7,7 +7,7 @@ Generated from `src/core/patterns.js` by `npm run params`. Do not edit by hand. 
 | age | 25 to 70 | 45 to 72 | 30 to 65 | 55 to 75 | 50 to 75 | 30 to 65 | 35 to 70 | 25 to 65 | 40 to 72 | 25 to 60 |
 | femaleP | 0.5 | 0.25 | 0.7 | 0.45 | 0.35 | 0.5 | 0.6 | 0.6 | 0.45 | 0.75 |
 | bmi | 21 to 28 | 22 to 29 | 21 to 28 | 21 to 28 | 22 to 30 | 22 to 27 | 19 to 26 | 21 to 27 | 21 to 28 | 21 to 28 |
-| capPct | 92 to 115 | 40 to 58 | 42 to 58 | 92 to 108 | 48 to 68 | 60 to 73 | 78 to 95 | 54 to 72 | 70 to 90 | 80 to 102 |
+| capPct | 92 to 115 | 40 to 58 | 42 to 58 | 92 to 108 | 48 to 68 | 60 to 73 | 90 to 108 | 54 to 72 | 70 to 90 | 80 to 102 |
 | atPct | 52 to 62 | 26 to 35 | 26 to 35 | — | — | — | — | — | — | — |
 | atRelLln | — | — | — | 0 to 6 | -13 to -1 | -9 to -3 | 3 to 9 | -10 to -3 | -6 to 6 | 3 to 13 |
 | slopeBelow | 9.6 to 10.8 | 8.6 to 9.6 | 8.4 to 9.4 | 9.2 to 10.2 | 8.8 to 9.8 | 9.4 to 10.4 | 9.4 to 10.4 | 9.4 to 10.4 | 9.4 to 10.4 | 9.5 to 10.6 |
@@ -23,7 +23,7 @@ Generated from `src/core/patterns.js` by `npm run params`. Do not edit by hand. 
 | vdAlv | 0 to 0.03 | 0.12 to 0.19 | 0.09 to 0.14 | 0.15 to 0.22 | 0.15 to 0.24 | 0 to 0.03 | 0.03 to 0.08 | 0 to 0.03 | 0 to 0.03 | 0 to 0.04 |
 | vdAlvRise | 0 | 0 | 0.05 to 0.1 | 0 | 0.02 to 0.07 | 0 | 0 | 0 | 0 | 0 |
 | fev1Pct | 90 to 110 | 78 to 92 | 84 to 100 | 26 to 40 | — | 90 to 110 | — | 90 to 110 | 90 to 110 | 90 to 110 |
-| fvcPct | 90 to 110 | 76 to 90 | 84 to 100 | 68 to 85 | 42 to 60 | 90 to 110 | 32 to 44 | 90 to 110 | 90 to 110 | 90 to 110 |
+| fvcPct | 90 to 110 | 76 to 90 | 84 to 100 | 68 to 85 | 42 to 60 | 90 to 110 | 30 to 40 | 90 to 110 | 90 to 110 | 90 to 110 |
 | fev1RelFvc | — | — | — | — | 1.02 to 1.14 | — | 0.98 to 1.1 | — | — | — |
 | icFracVC | 0.58 to 0.66 | 0.58 to 0.66 | 0.58 to 0.66 | 0.5 to 0.58 | 0.56 to 0.64 | 0.58 to 0.66 | 0.56 to 0.64 | 0.58 to 0.66 | 0.58 to 0.66 | 0.58 to 0.66 |
 | vtMaxFracVC | 0.5 to 0.6 | 0.45 to 0.52 | 0.5 to 0.6 | 0.42 to 0.5 | 0.48 to 0.56 | 0.5 to 0.6 | 0.5 to 0.58 | 0.5 to 0.6 | 0.5 to 0.6 | 0.5 to 0.6 |

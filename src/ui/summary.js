@@ -20,7 +20,7 @@ export function summaryRows(c) {
     { label: 'Anaerobic threshold (mL/min)', value: m.atVO2 == null ? 'not determined' : `${r0(m.atVO2)} (${r0(m.atPctPred)}% pred peak VO2)`, ref: `LLN ${r0(at.lln)}% pred peak VO2`, flag: m.atVO2 != null && m.atPctPred < at.lln },
     { label: 'Peak RER', value: m.peakRER.toFixed(2), ref: '', flag: false },
     { label: 'Peak HR (beats/min)', value: `${r0(m.peakHR)} (${r0(m.peakHRPct)}%)`, ref: r0(p.peakHR), flag: false },
-    { label: 'Heart rate reserve (beats/min)', value: r0(m.hrReserve), ref: `< ${LIMITS.hrReserveHigh.value}`, flag: m.hrReserve > LIMITS.hrReserveHigh.value },
+    { label: 'Heart rate reserve (beats/min)', value: r0(m.hrReserve), ref: `< ${LIMITS.hrReserveHigh.value}`, flag: Math.round(m.hrReserve) > LIMITS.hrReserveHigh.value },
     { label: 'Peak O2 pulse (mL/beat)', value: `${m.peakO2Pulse.toFixed(1)} (${r0(m.peakO2PulsePct)}%)`, ref: `${p.o2Pulse.toFixed(1)}; LLN ${LIMITS.o2PulseLowPct.value}%`, flag: m.peakO2PulsePct < LIMITS.o2PulseLowPct.value },
     { label: 'Peak VE (L/min)', value: r0(m.peakVE), ref: `MVV ${r0(m.mvv)}`, flag: false },
     { label: 'Breathing reserve (L/min)', value: `${r0(m.breathingReserve)} (${r0(m.breathingReservePct)}%)`, ref: '≥ 15 and ≥ 20%', flag: brLow },
