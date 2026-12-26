@@ -30,6 +30,7 @@
  *   vtMaxFracVC   VT plateau as a fraction of FVC
  *   dhPer10       dynamic hyperinflation: fall in IC (L) per 10 L/min rise in VE
  *   veCapPctMVV   mechanical ceiling on VE, % of MVV (above 100 means not limiting)
+ *   followsCap    optional, per parameter: share (0-1) of its place in its range taken from capPct, rest random
  *   spo2Rest      resting SpO2, %
  *   spo2Drop      fall in SpO2 at capacity, points
  *   eovAmp        amplitude of oscillatory ventilation, fraction of VE (0 = none)
@@ -132,13 +133,15 @@ export const PATTERNS = Object.freeze({
     tauO2: [45, 60], hrRest: [82, 98], hrPeakPct: [94, 101], hb: [7, 9.5],
     stop: 'leg fatigue', indication: 'fatigue and exertional dyspnea', meds: 'none',
   },
-  // W6e-T4.1, BRUBAKER-2011, WILMORE-1985
+  // W6e-T4.1, BRUBAKER-2011, WILMORE-1985, CHEN-1999, CAPUCCI-1992, SANTINI-1997
+  // More HR and a larger stroke volume preserve both peak VO2 and the anaerobic threshold, so the three
+  // move together (followsCap).
   chronotropic: {
     label: 'Chronotropic insufficiency',
     age: [40, 72], femaleP: 0.45,
     ...common,
-    capPct: [70, 86], atPct: null, atRelLln: [2.5, 6], slopeBelow: [9.4, 10.4], slopeAbove: [9.0, 10.0], tauO2: [45, 60],
-    hrRest: [50, 64], hrPeakPct: [60, 72],
+    capPct: [70, 90], atPct: null, atRelLln: [-6, 6], slopeBelow: [9.4, 10.4], slopeAbove: [9.0, 10.0], tauO2: [45, 60],
+    hrRest: [50, 64], hrPeakPct: [60, 74], followsCap: { atRelLln: 0.7, hrPeakPct: 0.7 },
     stop: 'leg fatigue', indication: 'fatigue and reduced exercise tolerance', meds: ['none', 'beta-adrenergic blocker'],
   },
   // W6e-T4.1, JACK-2004, BRAT-2019

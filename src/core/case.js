@@ -41,6 +41,16 @@ export function decodeDescriptor(text) {
 
 const draw = (rng, range) => (Array.isArray(range) ? rng.range(range[0], range[1]) : range);
 
+/** Draw P[key]; a pattern with followsCap[key] ties part of its place in the range to the drawn capPct. */
+function drawWithCap(rng, P, key, capPct) {
+  const value = draw(rng, P[key]);
+  const share = P.followsCap?.[key] ?? 0;
+  if (!share) return value;
+  const [lo, hi] = P[key];
+  const capPos = (capPct - P.capPct[0]) / (P.capPct[1] - P.capPct[0]);
+  return (1 - share) * value + share * (lo + capPos * (hi - lo));
+}
+
 /** @param {Descriptor} desc */
 export function buildCase(desc) {
   const seed = desc.seed >>> 0;
@@ -75,12 +85,12 @@ export function buildCase(desc) {
   const vo2Unloaded = (5.8 * weightKg + 151) * ph.range(0.95, 1.08);
   const capPct = draw(ph, P.capPct);
   const atRef = anaerobicThresholdPctPred(demographics);
-  const atPct = P.atPct ? draw(ph, P.atPct) : atRef.lln + draw(ph, P.atRelLln);
+  const atPct = P.atPct ? draw(ph, P.atPct) : atRef.lln + drawWithCap(ph, P, 'atRelLln', capPct);
   // keep enough VO2 range above unloaded cycling for a readable ramp (a very small range gives a test
   // of one or two minutes, which a laboratory would repeat at a lower ramp rate)
   const cap = Math.max(capPct / 100 * pred.peakVO2, vo2Unloaded + 300);
   const vo2AT = Math.min(cap - 120, Math.max(vo2Unloaded + 60, atPct / 100 * pred.peakVO2));
-  const hrPeak = draw(ph, P.hrPeakPct) / 100 * pred.peakHR;
+  const hrPeak = drawWithCap(ph, P, 'hrPeakPct', capPct) / 100 * pred.peakHR;
   const params = {
     vo2Rest, vo2Unloaded, cap, vo2AT,
     slopeBelow: draw(ph, P.slopeBelow), slopeAbove: draw(ph, P.slopeAbove), tauO2: draw(ph, P.tauO2),

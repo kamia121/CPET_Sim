@@ -124,6 +124,15 @@ test('chronotropic insufficiency separates from heart failure and from a submaxi
   assert.equal(new Set(ci.map((c) => c.vignette.meds)).size, 2);
 });
 
+test('the anaerobic threshold in chronotropic insufficiency depends on compensation', async () => {
+  const ci = await casesOf('chronotropic');
+  const at = (c) => c.key.find((s) => s.id === 'at').answer;
+  const low = ci.filter((c) => at(c) === 'low'), normal = ci.filter((c) => at(c) === 'normal');
+  assert.ok(low.length >= 0.25 * ci.length && normal.length >= 0.25 * ci.length, `low ${low.length}, normal ${normal.length}`);
+  const peak = (c) => c.summary.peakVO2Pct;
+  assert.ok(mid(normal, peak) > mid(low, peak) + 3, `${mid(normal, peak)} vs ${mid(low, peak)}`);
+});
+
 test('primary hyperventilation separates from PAH on O2 transport, not on PETCO2 at rest', async () => {
   const hv = await casesOf('hyperventilation'), pah = await casesOf('pah');
   const rest = (c) => { const l = c.breaths.filter((b) => b.t >= 60 && b.t < 170); return l.reduce((a, b) => a + b.petco2, 0) / l.length; };
