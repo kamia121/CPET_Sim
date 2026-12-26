@@ -48,7 +48,7 @@ If breath noise puts the detected anaerobic threshold more than 1 min from the m
 
 ## Accuracy on simulated tests
 
-Each cell gives the version 6 result, then the version 7 result, on the first breath draw and before the checks in `case.js`. Version 7 was scored on 300 seeds per pattern that were not used for tuning (3300000 onward), version 6 on 300 other seeds (500000 onward).
+Each cell gives the version 6 result, then the version 7 result, on the first breath draw and before the checks in `case.js`. Version 7 was scored on 300 seeds per pattern that were not used for tuning (3300000 onward), version 6 on 300 other seeds (500000 onward). The last four patterns were added in version 8 and have one result each, on the version 7 seeds. Chronotropic insufficiency straddles the lower limit on purpose, so 45% of its tests are within 2 points of it.
 
 | Pattern | Anaerobic threshold > 1 min off, % of marked | Not determined, % of tests | Low or normal differs from the model, % of marked |
 | --- | --- | --- | --- |
@@ -58,6 +58,10 @@ Each cell gives the version 6 result, then the version 7 result, on the first br
 | copd_dh | 23, 0 | 34, 25 | 18, 4 |
 | ild | 16, 0 | 5, 0 | 6, 3 |
 | deconditioning | 18, 0 | 7, 0 | 26, 2 |
+| chest_wall | 0 | 2 | 0 |
+| anemia | 0 | 0 | 3 |
+| chronotropic | 0 | 0 | 15 |
+| hyperventilation | 0 | 0 | 0 |
 
 Percentages are rounded. The remaining disagreements between low and normal lie close to the lower limit, where 1 to 2 points of measurement error change the answer. The key therefore accepts both answers within 2 points of the limit, about 9% of deconditioning tests, 8% of heart failure and PAH, 18% of ILD and 21% of COPD. Expert readers differ by more than that (KACZMAREK-2019). Version 7 also draws the anaerobic threshold in deconditioning clearly below its limit and lets it lie as little as 60 mL/min above unloaded VO2 (120 before), because the old floor lifted many heart failure, PAH and deconditioning cases into the normal range.
 
@@ -65,6 +69,10 @@ With 1.5 times the breath noise, at most 2% of marked anaerobic thresholds are m
 
 These figures describe agreement with this model, whose breaks are sharp and whose noise is random from breath to breath. They are not the accuracy to expect in patients, where software and expert readers disagree far more (KACZMAREK-2019).
 
+## Patterns the panels cannot separate
+
+Some conditions give the same gas exchange, and the key says so instead of naming a false difference. Without Hb, anemia and deconditioning are confused in about a quarter of simulated cases by a classifier given every other summary value; with Hb they separate completely. Primary hyperventilation is separated from pulmonary arterial hypertension here by O2 pulse, ΔVO2/ΔWR and usually SpO2, but early pulmonary vascular disease and chronic metabolic acidosis would need arterial blood gases. Chronotropic insufficiency from sinus node disease and from a beta-adrenergic blocker are one pattern. The clean separation of the other patterns reflects their ranges, not the overlap seen in patients.
+
 ## Known simplifications
 
-No phase I cardiodynamic step in VO2, no arterial blood gases, no blood pressure or ECG, no treadmill, a single FIO2 and barometric pressure, and no technical artifacts (leaks, swallowing, coughing). These are candidates for later milestones.
+No phase I cardiodynamic step in VO2, no arterial blood gases, no blood pressure or ECG, no treadmill, a single FIO2 and barometric pressure, no washout of CO2 stores during hyperventilation (so resting RER stays normal), no erratic breathing pattern, no added O2 cost of breathing with a stiff chest wall, an indirect MVV in every pattern, no abrupt HR ceiling (HR rises linearly with VO2 unless the O2 pulse plateaus), and no technical artifacts (leaks, swallowing, coughing). These are candidates for later milestones.

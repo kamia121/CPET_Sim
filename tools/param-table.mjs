@@ -9,7 +9,7 @@ import { PATTERNS, PATTERN_IDS } from '../src/core/patterns.js';
 
 const KEYS = ['age', 'femaleP', 'bmi', 'capPct', 'atPct', 'atRelLln', 'slopeBelow', 'slopeAbove', 'tauO2', 'hrRest', 'hrPeakPct',
   'o2pPlateau', 'paco2Rest', 'paco2Ex', 'rcpFrac', 'rcpDrop', 'vdAlv', 'vdAlvRise', 'fev1Pct', 'fvcPct', 'fev1RelFvc', 'icFracVC', 'vtMaxFracVC', 'dhPer10',
-  'veCapPctMVV', 'spo2Rest', 'spo2Drop', 'eovAmp', 'eovP'];
+  'veCapPctMVV', 'spo2Rest', 'spo2Drop', 'eovAmp', 'eovP', 'hb'];
 
 export function renderTable() {
   const cell = (v) => (v == null ? '—' : Array.isArray(v) ? (v[0] === v[1] ? String(v[0]) : `${v[0]} to ${v[1]}`) : String(v));

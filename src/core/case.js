@@ -8,14 +8,14 @@
 import { createStream } from './prng.js';
 import { PATTERNS, PATTERN_IDS } from './patterns.js';
 import {
-  predictedPeakVO2, predictedPeakHR, predictedO2Pulse, predictedSpirometry, indirectMVV, anaerobicThresholdPctPred,
+  predictedPeakVO2, predictedPeakHR, predictedO2Pulse, predictedSpirometry, indirectMVV, anaerobicThresholdPctPred, HB_LLN,
 } from './reference.js';
 import { simulateWithRamp } from './model.js';
 import { sampleBreaths } from './breaths.js';
 import { summarize } from './analysis.js';
 import { buildKey } from './key.js';
 
-export const GENERATOR_VERSION = 7;
+export const GENERATOR_VERSION = 8;
 /** Largest accepted distance between the detected and the model's respiratory compensation point, s. */
 export const RCP_MAX_ERROR = 60;
 /** Largest accepted distance between the detected and the model's anaerobic threshold, s. */
@@ -40,6 +40,16 @@ export function decodeDescriptor(text) {
 }
 
 const draw = (rng, range) => (Array.isArray(range) ? rng.range(range[0], range[1]) : range);
+
+/** Draw P[key]; a pattern with followsCap[key] ties part of its place in the range to the drawn capPct. */
+function drawWithCap(rng, P, key, capPct) {
+  const value = draw(rng, P[key]);
+  const share = P.followsCap?.[key] ?? 0;
+  if (!share) return value;
+  const [lo, hi] = P[key];
+  const capPos = (capPct - P.capPct[0]) / (P.capPct[1] - P.capPct[0]);
+  return (1 - share) * value + share * (lo + capPos * (hi - lo));
+}
 
 /** @param {Descriptor} desc */
 export function buildCase(desc) {
@@ -75,12 +85,12 @@ export function buildCase(desc) {
   const vo2Unloaded = (5.8 * weightKg + 151) * ph.range(0.95, 1.08);
   const capPct = draw(ph, P.capPct);
   const atRef = anaerobicThresholdPctPred(demographics);
-  const atPct = P.atPct ? draw(ph, P.atPct) : atRef.lln + draw(ph, P.atRelLln);
+  const atPct = P.atPct ? draw(ph, P.atPct) : atRef.lln + drawWithCap(ph, P, 'atRelLln', capPct);
   // keep enough VO2 range above unloaded cycling for a readable ramp (a very small range gives a test
   // of one or two minutes, which a laboratory would repeat at a lower ramp rate)
   const cap = Math.max(capPct / 100 * pred.peakVO2, vo2Unloaded + 300);
   const vo2AT = Math.min(cap - 120, Math.max(vo2Unloaded + 60, atPct / 100 * pred.peakVO2));
-  const hrPeak = draw(ph, P.hrPeakPct) / 100 * pred.peakHR;
+  const hrPeak = drawWithCap(ph, P, 'hrPeakPct', capPct) / 100 * pred.peakHR;
   const params = {
     vo2Rest, vo2Unloaded, cap, vo2AT,
     slopeBelow: draw(ph, P.slopeBelow), slopeAbove: draw(ph, P.slopeAbove), tauO2: draw(ph, P.tauO2),
@@ -111,13 +121,19 @@ export function buildCase(desc) {
     summary = summarize(breaths, { ...ctx, withholdRcp: true });
   }
 
+  // Hb is drawn in the normal range (HB_LLN and above) except in a pattern that sets it
+  const hbDraw = (sex === 'M' ? 14.5 : 13.2) + 0.6 * demo.normal();
+  const extra = createStream(seed, 'vignette');
+  const hb = P.hb ? draw(extra, P.hb) : Math.max(HB_LLN[sex].value, hbDraw);
+  const meds = Array.isArray(P.meds) ? P.meds[extra.int(0, P.meds.length - 1)] : P.meds;
+
   const c = {
     descriptor: { v: GENERATOR_VERSION, seed, pattern: desc.pattern },
     code: encodeDescriptor({ v: GENERATOR_VERSION, seed, pattern: desc.pattern }),
     pattern: patternId, patternLabel: P.label,
     demographics, pred,
     spirometry: { fev1, fvc, fev1Pct: 100 * fev1 / spiroPred.fev1, fvcPct: 100 * fvc / spiroPred.fvc, ratio: fev1 / fvc, ic: params.icRest, mvv },
-    vignette: { indication: P.indication, meds: P.meds, stop: run.stopReason === 'ventilatory' ? 'dyspnea' : P.stop, hb: Number((sex === 'M' ? 14.5 : 13.2) + 0.6 * demo.normal()).toFixed(1) },
+    vignette: { indication: P.indication, meds, stop: run.stopReason === 'ventilatory' ? 'dyspnea' : P.stop, hb: hb.toFixed(1) },
     protocol: { rampWPerMin: run.rampWPerMin, tRamp0: run.tRamp0, tEnd: run.tEnd, rest: 180, unloaded: 180, recovery: 120 },
     truth: { params, tAT: run.tAT, tRCP: run.tRCP, stopReason: run.stopReason, vo2RCP: run.vo2RCP },
     breaths, summary,
