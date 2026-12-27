@@ -124,9 +124,12 @@ function renderSteps(c) {
 function markedPoints(m) {
   const at = m.atTime != null, rcp = m.rcpTime != null;
   if (at && rcp) return 'The anaerobic threshold (AT) and respiratory compensation point (RCP) found in the data are now marked on the time graphs, and the AT on the V-slope graph.';
+  if (m.jumpTime != null) return `The anaerobic threshold (AT) found in the data is now marked on the time graphs and the V-slope graph. The respiratory compensation point (RCP) was not determined, because VE/VCO2, PETCO2 and SpO2 change abruptly about ${(m.jumpTime / 60).toFixed(0)} min into the recording and not gradually, as they do in respiratory compensation.`;
   if (at) return 'The anaerobic threshold (AT) found in the data is now marked on the time graphs and the V-slope graph. The respiratory compensation point (RCP) was not determined, because VE/VCO2 and PETCO2 do not change direction together clearly enough to place it.';
   return 'Neither the anaerobic threshold (AT) nor the respiratory compensation point (RCP) was determined, because the test ended before the data showed a clear change in slope.';
 }
+
+const STOPPED = { ventilatory: 'ventilatory ceiling', early: 'the patient stopped before any limit', ischemia: 'symptoms of myocardial ischemia' };
 
 function renderTruth(c) {
   const p = c.truth.params, pr = c.pred;
@@ -140,7 +143,9 @@ function renderTruth(c) {
     ['O2 pulse plateau', p.o2pPlateau == null ? 'none' : `above ${Math.round(100 * p.o2pPlateau)}% of the VO2 range`],
     ['Dynamic hyperinflation', p.dhPer10 > 0 ? `IC falls ${p.dhPer10.toFixed(2)} L per 10 L/min VE` : 'none'],
     ['Oscillatory ventilation', p.eovAmp > 0 ? `±${Math.round(100 * p.eovAmp)}% VE, period ${Math.round(p.eovPeriod)} s` : 'none'],
-    ['What ended the test', c.truth.stopReason === 'ventilatory' ? 'ventilatory ceiling' : 'O2 transport or muscle capacity'],
+    ...(c.truth.tIsch == null ? [] : [['Onset of myocardial ischemia', `${(c.truth.tIsch / 60).toFixed(1)} min on the time graphs, at VO2 ${Math.round(p.vo2Isch)} mL/min`]]),
+    ...(c.truth.tShunt == null ? [] : [['Right-to-left shunt', `opens at ${(c.truth.tShunt / 60).toFixed(1)} min on the time graphs, ${Math.round(100 * p.shunt)}% of cardiac output`]]),
+    ['What ended the test', STOPPED[c.truth.stopReason] || 'O2 transport or muscle capacity'],
   ];
   return `<table class="truth">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`;
 }

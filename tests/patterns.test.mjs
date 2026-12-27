@@ -21,6 +21,11 @@ const expectations = {
   // peak VO2 is not listed: compensation by stroke volume keeps it normal in part of cases (WILMORE-1985)
   chronotropic: { hrr: ['yes', 0.95], o2p: ['normal', 0.95], veq: ['normal', 0.95], br: ['normal', 0.95], spo2: ['no', 0.95] },
   hyperventilation: { peak: ['normal', 0.9], at: ['normal', 0.95], veq: ['high', 0.95], o2p: ['normal', 0.9], br: ['normal', 0.8], spo2: ['no', 0.95] },
+  incomplete_effort: { effort: ['submaximal', 0.95], hrr: ['yes', 0.95], br: ['normal', 0.95], veq: ['normal', 0.9], spo2: ['no', 0.95] },
+  obesity: { effort: ['maximal', 0.95], peak: ['normal', 0.95], at: ['normal', 0.95], o2p: ['normal', 0.9], veq: ['normal', 0.95], spo2: ['no', 0.95] },
+  // peak O2 pulse is not listed: a value within limits does not exclude ischemia
+  ischemia: { effort: ['maximal', 0.95], peak: ['reduced', 0.7], at: ['normal', 0.95], veq: ['normal', 0.95], br: ['normal', 0.95], spo2: ['no', 0.95] },
+  shunt: { effort: ['maximal', 0.95], peak: ['reduced', 0.95], at: ['low', 0.9], veq: ['high', 0.95], o2p: ['reduced', 0.9], spo2: ['yes', 0.95], br: ['normal', 0.9] },
 };
 
 for (const [pattern, steps] of Object.entries(expectations)) {
@@ -139,4 +144,49 @@ test('primary hyperventilation separates from PAH on O2 transport, not on PETCO2
   assert.ok(Math.abs(mid(hv, rest) - mid(pah, rest)) < 4, 'resting PETCO2 is low in both');
   assert.ok(mid(hv, (c) => c.summary.vo2wr) > 8.4 && mid(pah, (c) => c.summary.vo2wr) < 8.4);
   assert.ok(Math.min(...hv.map((c) => c.summary.peakVO2Pct)) > Math.max(...pah.map((c) => c.summary.peakVO2Pct)));
+});
+
+test('the effort step separates an early stop from a ventilatory limit', async () => {
+  const stopped = await casesOf('incomplete_effort'), copd = await casesOf('copd_dh');
+  assert.ok(stopped.every((c) => c.key[0].id === 'effort'), 'effort is judged first');
+  assert.ok(stopped.every((c) => answer(c, 'at') !== 'low'), 'an early stop never gives a low anaerobic threshold');
+  assert.ok(copd.some((c) => c.summary.peakRER < 1), 'COPD can end at a low peak RER');
+  assert.ok(copd.every((c) => answer(c, 'effort') === 'maximal'), 'a low RER with no breathing reserve is not poor effort');
+});
+
+test('obesity shifts VO2 upward without lowering peak VO2 in mL/min', async () => {
+  const { unloadedVO2ForWeight, idealWeightKg } = await import('../src/core/reference.js');
+  const ob = await casesOf('obesity'), nl = await casesOf('normal');
+  assert.ok(ob.every((c) => c.summary.unloadedVO2 > 1.2 * unloadedVO2ForWeight(idealWeightKg(c.demographics))));
+  assert.ok(mid(ob, (c) => c.summary.peakVO2PerKg) < 0.7 * mid(nl, (c) => c.summary.peakVO2PerKg));
+  assert.ok(mid(ob, (c) => c.summary.vo2wr) > 8.4);
+});
+
+test('ischemia changes the course of the O2 pulse after a normal anaerobic threshold', async () => {
+  const isch = await casesOf('ischemia');
+  // O2 pulse at end exercise relative to 3 min earlier
+  const late = (c) => {
+    const { tEnd } = c.protocol, mean = (l) => l.reduce((a, b) => a + b.o2p, 0) / l.length;
+    const at = (from, to) => c.breaths.filter((b) => b.t > tEnd - from && b.t <= tEnd - to);
+    return mean(at(30, 0)) / mean(at(210, 150));
+  };
+  for (const c of isch) assert.ok(c.truth.tIsch > c.truth.tAT, 'ischemia starts after the anaerobic threshold');
+  assert.ok(mid(isch, late) < 1.01, `O2 pulse gain ${mid(isch, late)}`);
+  assert.ok(mid(await casesOf('normal'), late) > 1.05);
+  assert.ok(isch.every((c) => answer(c, 'veq') === 'normal' && answer(c, 'spo2') === 'no'));
+  const low = (await casesOf('heart_failure')).filter((c) => answer(c, 'at') === 'low').length;
+  assert.ok(isch.filter((c) => answer(c, 'at') === 'low').length < 0.1 * N && low > 0.85 * N);
+});
+
+test('only a right-to-left shunt gives an abrupt jump, close to its onset', async () => {
+  const { PATTERN_IDS } = await import('../src/core/patterns.js');
+  for (const p of PATTERN_IDS) {
+    const cases = await casesOf(p), found = cases.filter((c) => c.summary.jumpTime != null);
+    if (p !== 'shunt') { assert.equal(found.length, 0, p); continue; }
+    assert.ok(found.length >= 0.9 * N, `found in ${found.length} of ${N}`);
+    for (const c of found) {
+      assert.ok(Math.abs(c.summary.jumpTime - c.truth.tShunt) <= 45, `${c.summary.jumpTime} vs ${c.truth.tShunt}`);
+      assert.equal(c.summary.rcpTime, null);
+    }
+  }
 });

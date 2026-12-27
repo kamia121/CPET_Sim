@@ -35,6 +35,11 @@ export function idealWeightKg(d) {
   return d.sex === 'M' ? 0.79 * d.heightCm - 60.7 : 0.65 * d.heightCm - 42.8;
 }
 
+/** VO2 of unloaded cycling, mL/min, which rises with body weight (WW-1975-UNL). */
+export function unloadedVO2ForWeight(weightKg) {
+  return 5.8 * weightKg + 151;
+}
+
 /** Predicted peak HR = 220 - age (W6e-C7-HR). */
 export function predictedPeakHR(d) {
   return 220 - d.age;
@@ -133,5 +138,6 @@ export const LIMITS = Object.freeze({
   o2PulseLowPct: { value: 80, source: 'teaching', teaching: true, note: 'no single LLN in the reference; 80% of predicted used here' },
   spo2DropSignificant: { value: 4, source: 'teaching', teaching: true, note: 'a fall of 4 points or more counted as exercise desaturation' },
   atBorderlinePct: { value: 2, source: 'teaching', teaching: true, note: 'points of predicted peak VO2 either side of the lower limit within which low and normal are both accepted; covers the V-slope error in simulated tests and is smaller than the disagreement between expert readers (KACZMAREK-2019)' },
-  peakRerAdequate: { value: 1.05, source: 'teaching', teaching: true, note: 'peak RER below this suggests a submaximal test' },
+  peakRerAdequate: { value: 1.05, source: 'RADTKE-2019', note: 'peak RER above which effort is called maximal; a lower value does not prove poor effort when ventilation ends the test' },
+  peakRerMinimum: { value: 1.0, source: 'GUAZZI-2012', note: 'lowest peak RER at which a peak VO2 is called valid; between this and peakRerAdequate effort is borderline' },
 });
