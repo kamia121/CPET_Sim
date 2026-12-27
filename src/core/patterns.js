@@ -33,10 +33,21 @@
  *   followsCap    optional, per parameter: share (0-1) of its place in its range taken from capPct, rest random
  *   spo2Rest      resting SpO2, %
  *   spo2Drop      fall in SpO2 at capacity, points
+ *                 (a negative value is a rise, as when larger breaths reopen collapsed lung in obesity)
  *   eovAmp        amplitude of oscillatory ventilation, fraction of VE (0 = none)
+ *   restVo2Rel    optional: resting VO2 per kg relative to 3.5 mL/kg/min
+ *   stopFrac      optional: where the patient stops, as a share of the way from the anaerobic threshold to
+ *                 capacity (negative = before the anaerobic threshold)
+ *   ischFrac      optional: onset of myocardial ischemia, on the same scale
+ *   slopeIsch     ΔVO2/ΔWR after the onset of ischemia, mL/min/W
+ *   ischMin       time from the onset of ischemia to the end of exercise, min
+ *   o2pFall       fall in O2 pulse over that time, fraction
+ *   shuntFrac     optional: onset of a right-to-left shunt, on the same scale
+ *   shunt         shunted fraction of cardiac output
+ *   shuntCo2      rise in VCO2 when the shunt opens, as a multiple of the shunt fraction
  *   bmi           body mass index range used to draw weight, kg/m2
  *   hb            Hb, g/dL; without it Hb is drawn within the normal range for sex
- *   meds          medication line, or a list from which one is drawn
+ *   meds, stop    medication line and reason for stopping, or a list from which one is drawn
  */
 
 /** @typedef {[number, number]} Range */
@@ -153,6 +164,49 @@ export const PATTERNS = Object.freeze({
     hrRest: [82, 98], hrPeakPct: [92, 101],
     paco2Rest: [30, 34], paco2Ex: [27, 30.5], rcpDrop: [1.5, 3.5], vdAlv: [0, 0.04],
     stop: 'dyspnea', indication: 'unexplained exertional dyspnea', meds: 'none',
+  },
+  // W6e-T4.1, W6e-C4-EFF, RADTKE-2019, GUAZZI-2012
+  incomplete_effort: {
+    label: 'Incomplete (submaximal) effort',
+    age: [25, 70], femaleP: 0.5,
+    ...common,
+    capPct: [92, 112], atPct: null, atRelLln: [4, 13], slopeBelow: [9.6, 10.8], slopeAbove: [9.4, 10.6], hrPeakPct: [95, 102],
+    stopFrac: [-0.12, 0.17],
+    stop: ['leg fatigue', 'dyspnea', 'fatigue'], indication: 'exertional dyspnea and fatigue', meds: 'none',
+  },
+  // W6e-T4.1, W6e-C4-OBES, OFIR-2007, ZAVORSKY-2007, ZAVORSKY-2008, JONES-2006, BYRNE-2005
+  obesity: {
+    label: 'Obesity',
+    age: [28, 62], femaleP: 0.6,
+    ...common,
+    bmi: [37, 50], restVo2Rel: [0.7, 0.82], capPct: [84, 106], atPct: null, atRelLln: [5, 14], slopeBelow: [9.5, 10.6], slopeAbove: [9.3, 10.4],
+    tauO2: [42, 55], hrRest: [74, 92], hrPeakPct: [90, 99],
+    paco2Rest: [36, 40], paco2Ex: [38, 41], rcpFrac: [0.5, 0.7], rcpDrop: [1, 3],
+    fev1Pct: [82, 98], fvcPct: [80, 95], icFracVC: [0.7, 0.8], vtMaxFracVC: [0.48, 0.56], dhPer10: [0.03, 0.08],
+    spo2Rest: [93, 96], spo2Drop: [-3, 0],
+    stop: ['dyspnea', 'leg fatigue'], indication: 'exertional dyspnea', meds: 'none',
+  },
+  // W6e-T4.1, W6e-C4-CAD, BELARDINELLI-2003, CHAUDHRY-2009, BUSSOTTI-2006
+  ischemia: {
+    label: 'Exercise-induced myocardial ischemia',
+    age: [48, 74], femaleP: 0.35,
+    ...common,
+    bmi: [22, 29], capPct: [86, 102], atPct: null, atRelLln: [1, 8], slopeBelow: [9.4, 10.4], slopeAbove: [9.2, 10.2], tauO2: [40, 52],
+    hrRest: [64, 82], hrPeakPct: [95, 101], ischFrac: [0.15, 0.32], slopeIsch: [1.5, 4], ischMin: [3, 4.5], o2pFall: [0, 0.06],
+    rcpFrac: [0.7, 0.9], rcpDrop: [2, 4],
+    stop: ['dyspnea', 'leg fatigue', 'chest pressure'], indication: 'exertional dyspnea', meds: 'none',
+  },
+  // W6e-T4.1, W6e-C4-SHUNT, SUN-2002
+  shunt: {
+    label: 'Pulmonary vascular disease with an exercise right-to-left shunt',
+    age: [28, 62], femaleP: 0.7,
+    ...common,
+    capPct: [48, 64], atPct: [28, 37], slopeBelow: [8.4, 9.4], slopeAbove: [5, 7], tauO2: [55, 75],
+    hrRest: [74, 88], hrPeakPct: [84, 95], o2pPlateau: [0.55, 0.75],
+    paco2Rest: [33, 36], paco2Ex: [30, 33], paco2Progressive: true, rcpFrac: [1, 1], rcpDrop: [0, 0],
+    vdAlv: [0.09, 0.14], vdAlvRise: [0.03, 0.07], fev1Pct: [84, 100], fvcPct: [84, 100],
+    spo2Rest: [96, 98], spo2Drop: [0, 2], shuntFrac: [0.5, 0.72], shunt: [0.12, 0.2], shuntCo2: [0.4, 0.6],
+    stop: 'dyspnea and lightheadedness', indication: 'unexplained exertional dyspnea', meds: 'none',
   },
 });
 

@@ -114,7 +114,7 @@ test('respiratory compensation is never marked at or before the anaerobic thresh
 
 test('a marked respiratory compensation point is close to the model and found often enough', () => {
   // share of cases with a marked point; COPD with dynamic hyperinflation ends before compensation
-  const least = { normal: 0.95, deconditioning: 0.8, heart_failure: 0.3, pah: 0.4, ild: 0.25, copd_dh: 0, chest_wall: 0, anemia: 0.8, chronotropic: 0.8, hyperventilation: 0.6 };
+  const least = { normal: 0.95, deconditioning: 0.8, heart_failure: 0.3, pah: 0.4, ild: 0.25, copd_dh: 0, chest_wall: 0, anemia: 0.8, chronotropic: 0.8, hyperventilation: 0.6, incomplete_effort: 0, obesity: 0.5, ischemia: 0.4, shunt: 0 };
   const N = 100;
   for (const pattern of PATTERN_IDS) {
     let marked = 0, withheld = 0;
@@ -149,7 +149,9 @@ test('respiratory compensation needs a break, not a steady drift', () => {
 
 test('the marked anaerobic threshold is close to the model in every pattern', () => {
   // COPD with dynamic hyperinflation often ends within minutes of the anaerobic threshold
-  const least = { normal: 0.98, deconditioning: 0.97, heart_failure: 0.97, pah: 0.97, ild: 0.95, copd_dh: 0.55, chest_wall: 0.95, anemia: 0.95, chronotropic: 0.97, hyperventilation: 0.97 };
+  const least = { normal: 0.98, deconditioning: 0.97, heart_failure: 0.97, pah: 0.97, ild: 0.95, copd_dh: 0.55, chest_wall: 0.95, anemia: 0.95, chronotropic: 0.97, hyperventilation: 0.97,
+    // an incomplete effort usually ends before the anaerobic threshold can be seen
+    incomplete_effort: 0, obesity: 0.97, ischemia: 0.97, shunt: 0.97 };
   const N = 60;
   for (const pattern of PATTERN_IDS) {
     const errors = [];
@@ -165,6 +167,7 @@ test('the marked anaerobic threshold is close to the model in every pattern', ()
     }
     assert.ok(errors.length >= least[pattern] * N, `${pattern}: marked in ${errors.length} of ${N}`);
     assert.ok(redrawn <= 0.05 * N, `${pattern}: breaths drawn again in ${redrawn} of ${N}`);
+    if (errors.length < 10) continue; // too few marks for a mean
     const mean = errors.reduce((a, b) => a + b, 0) / errors.length;
     assert.ok(Math.abs(mean) < 15, `${pattern}: mean error ${mean} s`);
   }
@@ -174,7 +177,8 @@ test('a test without buffering CO2 has no anaerobic threshold', () => {
   for (const pattern of PATTERN_IDS) {
     for (let seed = 1; seed <= 10; seed++) {
       const c = buildCase({ v: GENERATOR_VERSION, seed, pattern });
-      const run = simulate({ ...c.truth.params, kx: 0 }, c.protocol.rampWPerMin);
+      // a shunt and the onset of ischemia change VCO2 against VO2 on their own, so both are left out
+      const run = simulate({ ...c.truth.params, kx: 0, vo2Shunt: null, vo2Isch: null }, c.protocol.rampWPerMin);
       const ramp = binBreaths(sampleBreaths(run, createStream(seed, 'breath-noise'))).filter((b) => b.phase === PHASE.RAMP);
       assert.equal(vSlope(ramp, run.tRamp0, run.tEnd), null, `${pattern} ${seed}`);
     }
